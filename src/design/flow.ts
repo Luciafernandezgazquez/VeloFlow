@@ -3,7 +3,7 @@ import { Platform } from "react-native";
 export const colors = {
   coral: "#C7615B",
   mint: "#BED7D2",
-  cream: "#FAF6EC",
+  cream: "#FEFBF8",
   grey: "#5C5C5C",
   white: "#FFFFFF",
   ink: "#171314",

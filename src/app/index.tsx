@@ -1,12 +1,12 @@
 import { router } from "expo-router";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { Mascot } from "@/components/flow/artwork";
 import { FlowFrame } from "@/components/flow/frame";
 import { ModeButton } from "@/components/flow/mode-button";
+import { WelcomeMascot } from "@/components/flow/welcome-mascot";
 import { colors, fonts, space, type TravelMode } from "@/design/flow";
 
 function choose(mode: TravelMode) {
-  router.push({ pathname: "/selection/[mode]", params: { mode } });
+  router.push({ pathname: "/selection/[mode]", params: { mode, splash: "1" } });
 }
 
 export default function Welcome() {
@@ -19,7 +19,7 @@ export default function Welcome() {
         <Text accessibilityRole="header" style={[styles.greeting, { fontSize: compact ? 78 : 96 }]}>hello!</Text>
         <Text style={styles.question}>Picking up a bike or returning one?</Text>
       </View>
-      <View style={styles.hero}><Mascot pose="waving" size={mascotSize} /></View>
+      <View style={styles.hero}><WelcomeMascot size={mascotSize} /></View>
       <View style={styles.choices}>
         <ModeButton mode="bike" onPress={() => choose("bike")} />
         <ModeButton mode="spot" onPress={() => choose("spot")} />
