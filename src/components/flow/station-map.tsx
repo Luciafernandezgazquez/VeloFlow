@@ -10,15 +10,22 @@ import type { Coordinates } from "@/services/stations";
 
 const tile = 256;
 const MIN_ZOOM = 11;
-const MAX_ZOOM = 18;
+const MAX_ZOOM = 18; // OpenStreetMap tiles go up to 19, CARTO to 20.
 
-// Map look. Free CARTO basemaps (OpenStreetMap data). Swap the style to change the whole map:
-//   "light_all"       calm light grey with labels (current)
-//   "light_nolabels"  same, without street names
-//   "rastertiles/voyager"  warmer, more colourful
-//   "dark_all"        dark mode
+// Map look. CARTO's calm basemaps need a free key (carto.com/basemaps/apikey, no account needed).
+// Put it in .env.local as EXPO_PUBLIC_CARTO_KEY=... and restart `npx expo start`.
+// Without a key the map falls back to the standard OpenStreetMap style, so it never breaks.
+// Change MAP_STYLE to restyle the whole map:
+//   "light_all"            calm light grey with labels (current)
+//   "light_nolabels"       same, without street names
+//   "voyager"              warmer, more colourful
+//   "dark_all"             dark mode
 const MAP_STYLE = "light_all";
-const tileUrl = (z: number, x: number, y: number) => `https://basemaps.cartocdn.com/${MAP_STYLE}/${z}/${x}/${y}@2x.png`;
+const CARTO_KEY = process.env.EXPO_PUBLIC_CARTO_KEY;
+const tileUrl = (z: number, x: number, y: number) => CARTO_KEY
+  ? `https://basemaps.cartocdn.com/rastertiles/${MAP_STYLE}/${z}/${x}/${y}@2x.png?key=${encodeURIComponent(CARTO_KEY)}`
+  : `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+const MAP_CREDIT = CARTO_KEY ? "© OpenStreetMap © CARTO" : "© OpenStreetMap";
 
 export type MapPin = { id: string; coordinates: Coordinates; count: number };
 
@@ -167,7 +174,7 @@ export function StationMap({ origin, originIsDevice, pins, mode, height = 300, i
       {view && <MapButton icon="recenter" label="Show all stations again" onPress={() => setView(null)} />}
     </View>
     <Text accessibilityRole="link" onPress={() => void Linking.openURL("https://www.openstreetmap.org/copyright")}
-      style={[styles.credit, { bottom: insetBottom + 4 }]}>© OpenStreetMap © CARTO</Text>
+      style={[styles.credit, { bottom: insetBottom + 4 }]}>{MAP_CREDIT}</Text>
   </View>;
 }
 
