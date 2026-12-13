@@ -7,6 +7,7 @@ import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { FlowLoading } from "@/components/flow/loading";
 import { waveLayers } from "@/components/flow/welcome-mascot";
 import { colors } from "@/design/flow";
@@ -32,7 +33,7 @@ export default function RootLayout() {
   // If fonts fail to load the app still works with system fonts.
   const ready = artReady && (fontsLoaded || !!fontError);
 
-  return <SessionProvider>
+  return <GestureHandlerRootView style={{ flex: 1 }}><SessionProvider>
     <StationsProvider>
       <FavouritesProvider>
         <StatusBar style="dark" />
@@ -45,5 +46,5 @@ export default function RootLayout() {
         </Stack> : <FlowLoading />}
       </FavouritesProvider>
     </StationsProvider>
-  </SessionProvider>;
+  </SessionProvider></GestureHandlerRootView>;
 }

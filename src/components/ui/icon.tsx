@@ -14,6 +14,9 @@ const names = {
   pin: { ios: "mappin", android: "location_on", web: "location_on" },
   clock: { ios: "clock", android: "schedule", web: "schedule" },
   refresh: { ios: "arrow.clockwise", android: "refresh", web: "refresh" },
+  plus: { ios: "plus", android: "add", web: "add" },
+  minus: { ios: "minus", android: "remove", web: "remove" },
+  recenter: { ios: "scope", android: "my_location", web: "my_location" },
   directions: { ios: "arrow.triangle.turn.up.right.diamond.fill", android: "directions", web: "directions" },
 } as const;
 

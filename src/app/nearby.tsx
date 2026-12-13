@@ -19,7 +19,7 @@ import { useFavourites } from "@/state/favourites";
 import { useSession } from "@/state/session";
 import { useStations } from "@/state/stations";
 
-const PAGE = 10; // PLAN §6.2: nearest 10 first, then "Show more" — no radius that could hide every result.
+const MAX_STATIONS = 5; // Only the 5 closest stations with availability, on the map and in the list.
 const SHEET_OVERLAP = 32;
 
 // Figma 04 / 05 · Nearby stations (bike / spot). The list is the main task; the map is a glance.
@@ -29,7 +29,6 @@ export default function Nearby() {
   const { mode, setMode, origin } = useSession();
   const { stations, fetchedAt, loading, failed, refresh } = useStations();
   const { isFavourite } = useFavourites();
-  const [limit, setLimit] = useState(PAGE);
   const [pulling, setPulling] = useState(false);
 
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
@@ -38,7 +37,7 @@ export default function Nearby() {
   if (!origin) return <Redirect href="/origin" />;
 
   const theme = modes[mode];
-  const visible = ranked.slice(0, limit);
+  const visible = ranked.slice(0, MAX_STATIONS);
   const mapHeight = Math.max(300, Math.round(height * 0.44));
   const fromLabel = origin.kind === "device" ? "from you" : `from ${origin.label}`;
 
@@ -49,13 +48,13 @@ export default function Nearby() {
   }
 
   function switchMode() {
-    setLimit(PAGE);
     setMode(otherMode(mode));
   }
 
   const header = <View>
-    <StationMap mode={mode} origin={origin.coordinates} originIsDevice={origin.kind === "device"}
-      pins={visible.slice(0, 6).map(s => ({ id: s.id, coordinates: s.coordinates, count: s.count }))}
+    {/* key: a new mode or starting point re-fits the map to the new 5 stations. */}
+    <StationMap key={`${mode}-${origin.label}`} mode={mode} origin={origin.coordinates} originIsDevice={origin.kind === "device"}
+      pins={visible.map(s => ({ id: s.id, coordinates: s.coordinates, count: s.count }))}
       height={mapHeight} insetTop={insets.top + 64} insetBottom={SHEET_OVERLAP}
       onPinPress={id => router.push({ pathname: "/station/[id]", params: { id } })} />
     <View style={styles.sheetTop}>
@@ -106,8 +105,6 @@ export default function Nearby() {
   }
 
   const footer = <View style={styles.footer}>
-    {ranked.length > limit && <Button variant="ghost" label={`Show ${Math.min(PAGE, ranked.length - limit)} more`}
-      onPress={() => setLimit(limit + PAGE)} />}
     {ranked.length > 0 && <Txt variant="caption" color={colors.grey}>
       Distances are approximate straight lines {fromLabel}, not walking routes.
     </Txt>}
@@ -139,7 +136,7 @@ export default function Nearby() {
     {/* Floating controls stay reachable while the list scrolls. */}
     <View style={[styles.controls, { top: insets.top + 8 }]} pointerEvents="box-none">
       <RoundButton icon="back" label="Back to home" onPress={() => router.canGoBack() ? router.back() : router.replace("/")} />
-      <ModeToggle mode={mode} onChange={next => { setLimit(PAGE); setMode(next); }} />
+      <ModeToggle mode={mode} onChange={setMode} />
     </View>
   </View>;
 }
