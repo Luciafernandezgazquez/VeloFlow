@@ -21,7 +21,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FEFBF8",
+          "backgroundColor": "#FAF6EC",
           "image": "./assets/flow/launch.png",
           "imageWidth": 236
         }

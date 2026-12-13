@@ -1,28 +1,49 @@
+import { BricolageGrotesque_800ExtraBold } from "@expo-google-fonts/bricolage-grotesque";
+import {
+  HankenGrotesk_400Regular, HankenGrotesk_500Medium, HankenGrotesk_600SemiBold, HankenGrotesk_700Bold,
+} from "@expo-google-fonts/hanken-grotesk";
+import { Image } from "expo-image";
+import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { Image } from "expo-image";
 import { useEffect, useState } from "react";
 import { FlowLoading } from "@/components/flow/loading";
 import { waveLayers } from "@/components/flow/welcome-mascot";
 import { colors } from "@/design/flow";
+import { FavouritesProvider } from "@/state/favourites";
+import { SessionProvider } from "@/state/session";
+import { StationsProvider } from "@/state/stations";
 
 export default function RootLayout() {
-  const [ready, setReady] = useState(false);
+  const [fontsLoaded, fontError] = useFonts({
+    BricolageGrotesque_800ExtraBold,
+    HankenGrotesk_400Regular, HankenGrotesk_500Medium, HankenGrotesk_600SemiBold, HankenGrotesk_700Bold,
+  });
+  const [artReady, setArtReady] = useState(false);
   useEffect(() => {
     let active = true;
-    // Show FLOW only while preparing the welcome artwork, including on a cold launch.
+    // Show the splash only while preparing fonts and the welcome artwork, including on a cold launch.
     void Promise.allSettled(Object.values(waveLayers).map(async source => {
       const image = await Image.loadAsync(source);
       image.release();
-    })).then(() => { if (active) setReady(true); });
+    })).then(() => { if (active) setArtReady(true); });
     return () => { active = false; };
   }, []);
-  return <>
-    <StatusBar style="dark" />
-    {ready ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.cream } }}>
-      <Stack.Screen name="nearby-bikes" options={{ animation: "none" }} />
-      <Stack.Screen name="selection/[mode]" options={{ animation: "none" }} />
-    </Stack>
-      : <FlowLoading />}
-  </>;
+  // If fonts fail to load the app still works with system fonts.
+  const ready = artReady && (fontsLoaded || !!fontError);
+
+  return <SessionProvider>
+    <StationsProvider>
+      <FavouritesProvider>
+        <StatusBar style="dark" />
+        {ready ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.cream } }}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="origin" />
+          <Stack.Screen name="nearby" options={{ animation: "fade_from_bottom" }} />
+          <Stack.Screen name="station/[id]" />
+          <Stack.Screen name="favourites" />
+        </Stack> : <FlowLoading />}
+      </FavouritesProvider>
+    </StationsProvider>
+  </SessionProvider>;
 }
