@@ -1,6 +1,9 @@
+export type Coordinates = { latitude: number; longitude: number };
+
 export type Station = {
   id: string;
   name: string;
+  coordinates: Coordinates | null;
   free_bikes: number | null;
   empty_slots: number | null;
 };
@@ -22,7 +25,10 @@ export function parseStations(data: unknown): Station[] {
       typeof station.name !== "string" || !station.name) {
       throw new Error("Invalid station record");
     }
-    return { id: station.id, name: station.name,
+    const { latitude, longitude } = station;
+    const coordinates = typeof latitude === "number" && Math.abs(latitude) <= 90 &&
+      typeof longitude === "number" && Math.abs(longitude) <= 180 ? { latitude, longitude } : null;
+    return { coordinates, id: station.id, name: station.name,
       free_bikes: count(station.free_bikes), empty_slots: count(station.empty_slots) };
   });
 }

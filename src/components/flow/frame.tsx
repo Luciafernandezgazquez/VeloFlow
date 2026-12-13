@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors, fonts, space } from "@/design/flow";
@@ -6,7 +6,7 @@ import { Wordmark } from "./artwork";
 
 export function FlowHeader({ back }: { back?: () => void }) {
   return <View style={styles.header}>
-    {back && <Pressable accessibilityRole="button" accessibilityLabel="Back to home" onPress={back}
+    {back && <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={back}
       style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
       <Text style={styles.backText}>‹</Text>
     </Pressable>}
@@ -14,10 +14,14 @@ export function FlowHeader({ back }: { back?: () => void }) {
   </View>;
 }
 
-export function FlowFrame({ children, back }: { children: ReactNode; back?: () => void }) {
+export function FlowFrame({ children, back, scrollProps }: {
+  children: ReactNode;
+  back?: () => void;
+  scrollProps?: Pick<ComponentProps<typeof ScrollView>, "ref" | "onScroll" | "scrollEventThrottle">;
+}) {
   const [linkFailed, setLinkFailed] = useState(false);
   return <SafeAreaView style={styles.screen}>
-    <ScrollView contentContainerStyle={styles.scroll}>
+    <ScrollView {...scrollProps} contentContainerStyle={styles.scroll}>
       <View style={styles.page}>
         <FlowHeader back={back} />
         {children}

@@ -20,6 +20,7 @@ export default function RootLayout() {
   return <>
     <StatusBar style="dark" />
     {ready ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.cream } }}>
+      <Stack.Screen name="nearby-bikes" options={{ animation: "none" }} />
       <Stack.Screen name="selection/[mode]" options={{ animation: "none" }} />
     </Stack>
       : <FlowLoading />}

@@ -17,6 +17,7 @@
     },
     "plugins": [
       "expo-router",
+      ["expo-location", { "locationWhenInUsePermission": "Show your location and find nearby Velo stations with available bikes." }],
       [
         "expo-splash-screen",
         {
