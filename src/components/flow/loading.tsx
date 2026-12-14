@@ -12,6 +12,6 @@ export function FlowLoading() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: colors.cream },
+  screen: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: colors.bg },
   art: { width: 236, height: 236, maxWidth: "90%" },
 });

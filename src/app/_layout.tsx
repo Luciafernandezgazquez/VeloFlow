@@ -1,4 +1,4 @@
-import { BricolageGrotesque_800ExtraBold } from "@expo-google-fonts/bricolage-grotesque";
+import { BricolageGrotesque_400Regular, BricolageGrotesque_800ExtraBold } from "@expo-google-fonts/bricolage-grotesque";
 import {
   HankenGrotesk_400Regular, HankenGrotesk_500Medium, HankenGrotesk_600SemiBold, HankenGrotesk_700Bold,
 } from "@expo-google-fonts/hanken-grotesk";
@@ -17,7 +17,7 @@ import { StationsProvider } from "@/state/stations";
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    BricolageGrotesque_800ExtraBold,
+    BricolageGrotesque_400Regular, BricolageGrotesque_800ExtraBold,
     HankenGrotesk_400Regular, HankenGrotesk_500Medium, HankenGrotesk_600SemiBold, HankenGrotesk_700Bold,
   });
   const [artReady, setArtReady] = useState(false);
@@ -37,7 +37,7 @@ export default function RootLayout() {
     <StationsProvider>
       <FavouritesProvider>
         <StatusBar style="dark" />
-        {ready ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.cream } }}>
+        {ready ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
           <Stack.Screen name="index" />
           <Stack.Screen name="origin" />
           <Stack.Screen name="nearby" options={{ animation: "fade_from_bottom" }} />

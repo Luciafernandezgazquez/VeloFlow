@@ -1,45 +1,39 @@
 import { Redirect, router, useFocusEffect } from "expo-router";
 import { type ReactElement, useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeInDown, ReduceMotion } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Mascot } from "@/components/flow/artwork";
 import { CityBikesCredit } from "@/components/flow/frame";
 import { StateMessage } from "@/components/flow/state-message";
 import { StationMap } from "@/components/flow/station-map";
-import { ModeToggle } from "@/components/stations/mode-toggle";
-import { StationRow } from "@/components/stations/station-row";
-import { Button, RoundButton } from "@/components/ui/button";
-import { Icon } from "@/components/ui/icon";
-import { Txt } from "@/components/ui/text";
-import { colors, modes, otherMode, radius, space } from "@/design/flow";
-import { formatDistance, rankStations, type RankedStation } from "@/services/geo";
+import { StationCard } from "@/components/stations/station-card";
+import { Button, CircleButton } from "@/components/ui/button";
+import { Dock, DOCK_SPACE } from "@/components/ui/dock";
+import { Headline, Txt } from "@/components/ui/text";
+import { colors, LETTERS, modes, otherMode, radius } from "@/design/flow";
+import { bearingDegrees, formatDistance, rankStations } from "@/services/geo";
 import { clock, isStale, timeAgo } from "@/services/time";
-import { useFavourites } from "@/state/favourites";
 import { useSession } from "@/state/session";
 import { useStations } from "@/state/stations";
 
-const MAX_STATIONS = 5; // Only the 5 closest stations with availability, on the map and in the list.
-const SHEET_OVERLAP = 32;
+const MAX_STATIONS = 5; // Only the 5 closest stations with availability, on the map and in the stack.
 
-// Figma 04 / 05 · Nearby stations (bike / spot). The list is the main task; the map is a glance.
+// Figma v2 04 / 05 · Nearby (bikes / docks): map card + stacked colour cards + dock.
 export default function Nearby() {
-  const { height } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
   const { mode, setMode, origin } = useSession();
   const { stations, fetchedAt, loading, failed, refresh } = useStations();
-  const { isFavourite } = useFavourites();
   const [pulling, setPulling] = useState(false);
 
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
-  const ranked = useMemo(() => origin ? rankStations(stations, mode, origin.coordinates) : [], [stations, mode, origin]);
+  const ranked = useMemo(() => origin ? rankStations(stations, mode, origin.coordinates).slice(0, MAX_STATIONS) : [],
+    [stations, mode, origin]);
   if (!origin) return <Redirect href="/origin" />;
 
   const theme = modes[mode];
-  const visible = ranked.slice(0, MAX_STATIONS);
-  const mapHeight = Math.max(300, Math.round(height * 0.44));
-  const fromLabel = origin.kind === "device" ? "from you" : `from ${origin.label}`;
+  const fromLabel = origin.kind === "device" ? "from your location" : `from ${origin.label}`;
+  const open = (id: string, letter: string) => router.push({ pathname: "/station/[id]", params: { id, letter } });
 
   async function pullToRefresh() {
     setPulling(true);
@@ -47,116 +41,101 @@ export default function Nearby() {
     setPulling(false);
   }
 
-  function switchMode() {
-    setMode(otherMode(mode));
-  }
-
-  const header = <View>
-    {/* key: a new mode or starting point re-fits the map to the new 5 stations. */}
-    <StationMap key={`${mode}-${origin.label}`} mode={mode} origin={origin.coordinates} originIsDevice={origin.kind === "device"}
-      pins={visible.map(s => ({ id: s.id, coordinates: s.coordinates, count: s.count }))}
-      height={mapHeight} insetTop={insets.top + 64} insetBottom={SHEET_OVERLAP}
-      onPinPress={id => router.push({ pathname: "/station/[id]", params: { id } })} />
-    <View style={styles.sheetTop}>
-      <View style={styles.handle} />
-      <Txt variant="title" accessibilityRole="header">{theme.listTitle}</Txt>
-      <View style={styles.subRow}>
-        <Txt variant="caption" color={colors.grey}>
-          {theme.sortCaption} · {fetchedAt ? `updated ${timeAgo(new Date(fetchedAt))}` : failed ? "live data unavailable" : "loading live data"}
-        </Txt>
-      </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Distances ${fromLabel}. Change starting point`}
-        onPress={() => router.push({ pathname: "/origin", params: { from: "nearby" } })} style={styles.originChip} hitSlop={6}>
-        <Icon name={origin.kind === "device" ? "location" : "pin"} size={14} color={theme.strong} />
-        <Txt variant="caption" color={colors.ink}>{origin.kind === "device" ? "your location" : origin.label}</Txt>
-        <Txt variant="caption" color={mode === "bike" ? colors.coralDeep : colors.mintDeep}>change</Txt>
-      </Pressable>
-      {failed && stations.length > 0 && <View style={styles.banner} accessibilityRole="alert">
-        <Txt variant="caption" color={colors.white} style={styles.bannerText}>
-          Couldn’t refresh. Showing data from {fetchedAt ? clock(new Date(fetchedAt)) : "earlier"}, it may have changed.
-        </Txt>
-        <Pressable accessibilityRole="button" onPress={() => void refresh(true)} hitSlop={8}>
-          <Txt variant="label" color={colors.white}>Retry</Txt>
-        </Pressable>
-      </View>}
-    </View>
-  </View>;
-
   let empty: ReactElement | null = null;
-  if (!stations.length && (loading || !fetchedAt) && !failed) {
+  if (!stations.length && !failed) {
     empty = <View style={styles.loading}>
       <Mascot pose="running" size={170} />
-      <ActivityIndicator color={theme.strong} />
-      <Txt color={colors.grey}>finding {theme.unit} near you…</Txt>
+      <ActivityIndicator color={colors.ink} />
+      <Txt color={colors.greyText}>finding {theme.unit} near you…</Txt>
     </View>;
   } else if (!stations.length && failed) {
-    // Figma 08 · Data unavailable (no previous data to fall back on).
-    empty = <StateMessage pose="shrug" title="the station data is taking a nap"
+    // Figma v2 07 variant · Data unavailable.
+    empty = <StateMessage pose="shrug" title={["the data is", "taking a nap"]}
       body="We couldn't reach the Velo data. Check your connection, or try again in a moment.">
-      <Button variant="ghost" icon="refresh" label="Try again" busy={loading} onPress={() => void refresh(true)} />
+      <Button icon="refresh" label="try again" busy={loading} onPress={() => void refresh(true)} />
     </StateMessage>;
   } else if (!ranked.length) {
-    // Figma 07 · No station available for this mode.
-    empty = <StateMessage pose="pointing" title={theme.emptyTitle}
-      body={`No Antwerp station is reporting ${theme.unit} at the moment. Counts change quickly, so try again in a minute.`}>
-      <Button variant={mode} icon="refresh" label="Refresh" busy={loading} onPress={() => void refresh(true)} />
-      <Button variant="ghost" icon={otherMode(mode)} label={`Switch to ${otherMode(mode)} mode`} onPress={switchMode} />
+    // Figma v2 07 · Nothing available for this mode.
+    empty = <StateMessage pose="pointing" title={[mode === "bike" ? "no bikes" : "no free docks", "right now"]}
+      body={`No station near you is reporting ${theme.unit}. Counts change fast, so try again in a minute.`}>
+      <Button icon="refresh" label="refresh" busy={loading} onPress={() => void refresh(true)} />
+      <Button variant="outline" label={`switch to ${modes[otherMode(mode)].dial}`} onPress={() => setMode(otherMode(mode))} />
     </StateMessage>;
   }
 
-  const footer = <View style={styles.footer}>
-    {ranked.length > 0 && <Txt variant="caption" color={colors.grey}>
-      Distances are approximate straight lines {fromLabel}, not walking routes.
-    </Txt>}
-    <CityBikesCredit />
-  </View>;
-
   return <View style={styles.screen}>
-    <FlatList<RankedStation>
-      data={empty ? [] : visible}
-      keyExtractor={item => item.id}
-      ListHeaderComponent={header}
-      ListEmptyComponent={empty ? <View style={styles.pad}>{empty}</View> : undefined}
-      ListFooterComponent={footer}
-      contentContainerStyle={{ paddingBottom: insets.bottom + space.medium }}
-      refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pullToRefresh()}
-        tintColor={theme.strong} colors={[theme.strong]} progressViewOffset={insets.top + 60} />}
-      renderItem={({ item, index }) => {
-        const stale = isStale(item.observedAt);
-        return <Animated.View style={styles.item}
-          entering={FadeInDown.delay(Math.min(index, 8) * 40).duration(260).reduceMotion(ReduceMotion.System)}>
-          <StationRow mode={mode} count={item.count} name={item.displayName} favourite={isFavourite(item.id)}
-            meta={`${formatDistance(item.distance)} · seen ${timeAgo(item.observedAt)}`}
-            warning={item.count <= 2 ? (mode === "spot" ? "filling up fast" : "only a few left") :
-              stale ? "may have changed" : undefined}
-            onPress={() => router.push({ pathname: "/station/[id]", params: { id: item.id } })} />
-        </Animated.View>;
-      }}
-    />
-    {/* Floating controls stay reachable while the list scrolls. */}
-    <View style={[styles.controls, { top: insets.top + 8 }]} pointerEvents="box-none">
-      <RoundButton icon="back" label="Back to home" onPress={() => router.canGoBack() ? router.back() : router.replace("/")} />
-      <ModeToggle mode={mode} onChange={setMode} />
-    </View>
+    <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: DOCK_SPACE + 24 }]}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pullToRefresh()} tintColor={colors.ink} />}>
+        <View style={styles.topRow}>
+          <CircleButton icon="back" label="Back to home" onPress={() => router.canGoBack() ? router.back() : router.replace("/")} />
+          <CircleButton icon="chevronDown" label={`Distances ${fromLabel}. Change starting point`}
+            onPress={() => router.push({ pathname: "/origin", params: { from: "nearby" } })} />
+        </View>
+
+        {empty ? <View style={styles.pad}>{empty}</View> : <>
+          <View style={styles.pad}>
+            <Headline lines={theme.title} />
+            <Pressable accessibilityRole="button" accessibilityLabel={`${fromLabel}. Change starting point`}
+              onPress={() => router.push({ pathname: "/origin", params: { from: "nearby" } })}>
+              <Txt variant="caption" color={colors.greyText} style={styles.caption}>
+                {fromLabel} · {fetchedAt ? `updated ${timeAgo(new Date(fetchedAt))}` : "loading live data"}
+              </Txt>
+            </Pressable>
+          </View>
+
+          {failed && <View style={styles.banner} accessibilityRole="alert">
+            <Txt variant="caption" color={colors.white} style={styles.bannerText}>
+              Couldn’t refresh. Showing data from {fetchedAt ? clock(new Date(fetchedAt)) : "earlier"}, it may have changed.
+            </Txt>
+            <Pressable accessibilityRole="button" onPress={() => void refresh(true)} hitSlop={8}>
+              <Txt variant="label" color={colors.white}>Retry</Txt>
+            </Pressable>
+          </View>}
+
+          {/* key: a new mode or starting point re-fits the map to the new stations. */}
+          <StationMap key={`${mode}-${origin.label}`} origin={origin.coordinates} originIsDevice={origin.kind === "device"}
+            height={210} style={styles.map}
+            pins={ranked.map((s, i) => ({ id: s.id, coordinates: s.coordinates, letter: LETTERS[i] ?? "", color: theme.ranks[i] ?? colors.white }))}
+            onPinPress={id => open(id, LETTERS[ranked.findIndex(s => s.id === id)] ?? "")} />
+
+          <View style={styles.stack}>
+            {ranked.map((s, i) => {
+              const stale = isStale(s.observedAt);
+              return <Animated.View key={s.id} style={{ zIndex: ranked.length - i }}
+                entering={FadeInDown.delay(i * 50).duration(280).reduceMotion(ReduceMotion.System)}>
+                <StationCard first={i === 0} last={i === ranked.length - 1}
+                  letter={LETTERS[i] ?? ""} color={theme.ranks[i] ?? colors.white}
+                  name={s.displayName} count={s.count} unit={s.count === 1 ? theme.unitOne : theme.unit}
+                  distance={formatDistance(s.distance)} angle={bearingDegrees(origin.coordinates, s.coordinates)}
+                  meta={`seen ${timeAgo(s.observedAt)}`}
+                  warning={s.count <= 2 ? (mode === "spot" ? "filling up fast" : "only a few left") : stale ? "may have changed" : undefined}
+                  onPress={() => open(s.id, LETTERS[i] ?? "")} />
+              </Animated.View>;
+            })}
+          </View>
+          <View style={styles.pad}>
+            <Txt variant="caption" color={colors.greyText}>
+              Distances are straight lines {fromLabel}, not walking routes. Arrows point toward each station.
+            </Txt>
+          </View>
+        </>}
+        <CityBikesCredit />
+      </ScrollView>
+    </SafeAreaView>
+    <Dock mode={mode} onModeChange={setMode} />
   </View>;
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.cream },
-  controls: { position: "absolute", left: 16, right: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  sheetTop: {
-    marginTop: -SHEET_OVERLAP, paddingTop: 12, paddingHorizontal: 20, paddingBottom: 12, gap: 4,
-    backgroundColor: colors.cream, borderTopLeftRadius: radius.large, borderTopRightRadius: radius.large,
-  },
-  handle: { alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: colors.grey, opacity: 0.3, marginBottom: 8 },
-  subRow: { flexDirection: "row", alignItems: "center" },
-  originChip: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", marginTop: 8,
-    paddingHorizontal: 12, minHeight: 36, borderRadius: radius.pill, backgroundColor: colors.white },
-  banner: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 10, padding: 12,
-    borderRadius: radius.small, backgroundColor: colors.coralDeep },
+  screen: { flex: 1, backgroundColor: colors.bg },
+  content: { paddingHorizontal: 16, gap: 14, width: "100%", maxWidth: 540, alignSelf: "center" },
+  topRow: { flexDirection: "row", justifyContent: "space-between", paddingTop: 8 },
+  pad: { paddingHorizontal: 8 },
+  caption: { marginTop: 8 },
+  map: { borderRadius: radius.card },
+  stack: {},
+  banner: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: radius.small, backgroundColor: colors.ink },
   bannerText: { flex: 1 },
-  item: { paddingHorizontal: 16, paddingBottom: 10 },
-  pad: { paddingHorizontal: 24 },
-  loading: { alignItems: "center", gap: 12, paddingVertical: 32 },
-  footer: { paddingHorizontal: 24, paddingTop: 8, gap: 12 },
+  loading: { alignItems: "center", gap: 12, paddingVertical: 48 },
 });

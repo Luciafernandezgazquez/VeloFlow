@@ -7,6 +7,7 @@ const names = {
   spot: { ios: "parkingsign.circle", android: "local_parking", web: "local_parking" },
   back: { ios: "chevron.left", android: "arrow_back", web: "arrow_back" },
   forward: { ios: "arrow.right", android: "arrow_forward", web: "arrow_forward" },
+  chevronDown: { ios: "chevron.down", android: "expand_more", web: "expand_more" },
   chevron: { ios: "chevron.right", android: "chevron_right", web: "chevron_right" },
   heart: { ios: "heart", android: "favorite_border", web: "favorite_border" },
   heartFill: { ios: "heart.fill", android: "favorite", web: "favorite" },

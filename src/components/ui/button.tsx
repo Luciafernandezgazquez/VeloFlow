@@ -1,46 +1,47 @@
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
-import { colors, modes, radius, type TravelMode } from "@/design/flow";
+import { colors, radius } from "@/design/flow";
 import { Icon, type IconName } from "./icon";
 import { Txt } from "./text";
 
-type Variant = TravelMode | "ghost";
-
-// Figma component "Button": Style = Primary Bike | Primary Spot | Ghost.
-export function Button({ label, onPress, variant = "bike", icon, busy = false, disabled = false, accessibilityHint }: {
-  label: string; onPress: () => void; variant?: Variant; icon?: IconName; busy?: boolean; disabled?: boolean;
+// Figma v2 "Pill button": Dark = the one main action on a screen, Outline = secondary.
+export function Button({ label, onPress, variant = "dark", icon, busy = false, disabled = false, accessibilityHint }: {
+  label: string; onPress: () => void; variant?: "dark" | "outline"; icon?: IconName; busy?: boolean; disabled?: boolean;
   accessibilityHint?: string;
 }) {
-  const ghost = variant === "ghost";
-  const background = ghost ? "transparent" : modes[variant].strong;
-  const foreground = ghost ? colors.ink : modes[variant].onStrong;
+  const dark = variant === "dark";
+  const foreground = dark ? colors.white : colors.ink;
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={accessibilityHint}
     accessibilityState={{ disabled: disabled || busy, busy }} disabled={disabled || busy} onPress={onPress}
-    style={({ pressed }) => [styles.button, { backgroundColor: background }, ghost && styles.ghost,
-      pressed && styles.pressed, (disabled || busy) && styles.disabled]}>
+    style={({ pressed }) => [styles.button, dark ? styles.dark : styles.outline, pressed && styles.pressed,
+      (disabled || busy) && styles.disabled]}>
     {busy ? <ActivityIndicator color={foreground} /> : <View style={styles.row}>
-      {icon && <Icon name={icon} size={20} color={foreground} />}
+      {icon && <Icon name={icon} size={18} color={foreground} />}
       <Txt variant="label" color={foreground}>{label}</Txt>
     </View>}
   </Pressable>;
 }
 
-export function RoundButton({ icon, label, onPress, color = colors.ink }: {
-  icon: IconName; label: string; onPress: () => void; color?: string;
+// Figma v2 "Circle button": dotted outline, for everything that isn't the main action.
+export function CircleButton({ icon, label, onPress, size = 52, color = colors.ink, filled = false }: {
+  icon: IconName; label: string; onPress: () => void; size?: number; color?: string; filled?: boolean;
 }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6}
-    style={({ pressed }) => [styles.round, pressed && styles.pressed]}>
-    <Icon name={icon} size={22} color={color} />
+    style={({ pressed }) => [styles.circle, { width: size, height: size, borderRadius: size / 2 },
+      filled && styles.circleFilled, pressed && styles.pressed]}>
+    <Icon name={icon} size={Math.round(size * 0.42)} color={color} />
   </Pressable>;
 }
 
 const styles = StyleSheet.create({
   button: { minHeight: 56, borderRadius: radius.pill, paddingHorizontal: 28, justifyContent: "center", alignItems: "center" },
-  ghost: { borderWidth: 2, borderColor: colors.ink },
+  dark: { backgroundColor: colors.ink },
+  outline: { borderWidth: 2, borderColor: colors.ink },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
-  pressed: { transform: [{ scale: 0.97 }], opacity: 0.9 },
+  pressed: { transform: [{ scale: 0.96 }], opacity: 0.9 },
   disabled: { opacity: 0.5 },
-  round: {
-    width: 48, height: 48, borderRadius: radius.pill, backgroundColor: colors.white, alignItems: "center", justifyContent: "center",
-    shadowColor: "#3A2A14", shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3,
+  circle: {
+    alignItems: "center", justifyContent: "center", backgroundColor: colors.card,
+    borderWidth: 1.5, borderStyle: "dashed", borderColor: "rgba(38,38,38,0.35)",
   },
+  circleFilled: { borderStyle: "solid", borderColor: colors.card },
 });

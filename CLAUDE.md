@@ -1,15 +1,17 @@
 @AGENTS.md
 @PLAN.md
 
-## Design rules (Figma "SCREEN PLAN v1", page WIREFRAMES)
+## Design rules (Figma "SCREEN PLAN v2 — bold & typographic", page WIREFRAMES)
 
 - Tokens live in `src/design/flow.ts`. Use them; never hard-code colours or fonts in screens.
-- Mode is colour: bike = terracotta (`coral` surfaces, `coralDeep` for buttons and small text), spot = mint (`mint` surfaces with ink text, `mintDeep` for buttons).
-- Fonts: Bricolage Grotesque ExtraBold for display text, Hanken Grotesk for body. Use the `Txt` component variants (`number`, `hero`, `title`, `subtitle`, `body`, `label`, `caption`). Never add `fontWeight` to a custom font family.
-- Headlines are lowercase, like the logo. Copy is short, warm and clear.
-- The availability number is the hero of every station view.
-- The mascot (`Mascot` poses) appears only at emotional moments: welcome, permission, empty, error. Never on the map or the list.
-- Radius 24–32 on cards and sheets, pill buttons, minimum touch target 48 px.
+- Grey `bg` background, flat colour blocks, black (`ink`) text on every colour.
+- Mode is colour: bike = terracotta (`coral`), spot = `mint`. Station rank A takes the mode colour, then lilac, yellow, sand, white (`modes[mode].ranks`). Favourites use accents only.
+- Two-tone headlines with `Headline` (line 1 ink, line 2 grey). Bricolage ExtraBold for titles, Bricolage Regular for big numbers (`number`, `numberXL`), Hanken Grotesk for small text. Never add `fontWeight` to a custom font.
+- The count is the hero: huge, bottom-right. Heavy `Arrow` points toward the station (`bearingDegrees`).
+- Letters link map pins to cards (pin A = card A). Cards stack with `StationCard`, overlapping by `STACK_OVERLAP`.
+- One black `Button` (dark) per screen for the main action; `CircleButton` (dotted) for the rest.
+- The `Dock` (favourites · mode dial · starting point) floats at the bottom; leave `DOCK_SPACE` under scroll content.
+- Mascot only on welcome, location, empty and error screens. Never on the map or the list.
 - Animations use react-native-reanimated with `ReduceMotion.System`.
 
 ## Structure

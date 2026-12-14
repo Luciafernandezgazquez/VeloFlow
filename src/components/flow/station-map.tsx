@@ -1,11 +1,11 @@
 import { Image } from "expo-image";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, Pressable, type StyleProp, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { Icon } from "@/components/ui/icon";
-import { colors, fonts, modes, type TravelMode } from "@/design/flow";
+import { colors, fonts } from "@/design/flow";
 import type { Coordinates } from "@/services/stations";
 
 const tile = 256;
@@ -27,7 +27,7 @@ const tileUrl = (z: number, x: number, y: number) => CARTO_KEY
   : `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
 const MAP_CREDIT = CARTO_KEY ? "© OpenStreetMap © CARTO" : "© OpenStreetMap";
 
-export type MapPin = { id: string; coordinates: Coordinates; count: number };
+export type MapPin = { id: string; coordinates: Coordinates; letter: string; color: string };
 
 // Normalized Web Mercator coordinates (0–1), shared by the tiles and markers.
 function project(point: Coordinates) {
@@ -42,30 +42,28 @@ const clampZoom = (z: number) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z));
 
 /** Lightweight tile map (no native map module, works in Expo Go).
  *  Pinch to zoom, drag to move, +/− buttons, and a recenter button. The best station gets the biggest pin. */
-export function StationMap({ origin, originIsDevice, pins, mode, height = 300, insetTop = 0, insetBottom = 0, onPinPress }: {
+export function StationMap({ origin, originIsDevice, pins, height = 300, insetTop = 0, insetBottom = 0, onPinPress, style }: {
   origin: Coordinates;
   originIsDevice: boolean;
+  /** Letter dots in the card colours: pin A = card A. */
   pins: MapPin[];
-  mode: TravelMode;
   height?: number;
   /** Space covered by overlays (buttons on top, the list sheet at the bottom). Pins are fitted inside the rest. */
   insetTop?: number;
   insetBottom?: number;
   onPinPress?: (id: string) => void;
+  style?: StyleProp<ViewStyle>;
 }) {
   const [width, setWidth] = useState(0);
   // The person's own zoom and pan on top of the automatic fit. `null` = follow the fit.
   const [view, setView] = useState<{ zoom: number; x: number; y: number } | null>(null);
-  const theme = modes[mode];
-  const pinFill = mode === "bike" ? theme.strong : theme.surface;
-  const pinText = mode === "bike" ? colors.white : colors.ink;
 
   // Automatic fit: origin + all pins inside the visible area.
   const all = [origin, ...pins.map(pin => pin.coordinates)].map(project);
   const xs = all.map(p => p.x), ys = all.map(p => p.y);
   const left = Math.min(...xs), right = Math.max(...xs);
   const top = Math.min(...ys), bottom = Math.max(...ys);
-  const padX = 44, padTop = insetTop + 36, padBottom = insetBottom + 36;
+  const padX = 40, padTop = insetTop + 30, padBottom = insetBottom + 30;
   const availableW = Math.max(60, width - padX * 2), availableH = Math.max(60, height - padTop - padBottom);
   const fit = Math.min(availableW / Math.max(1e-6, right - left), availableH / Math.max(1e-6, bottom - top));
   const fitZoom = clampZoom(Math.floor(Math.log2(Math.max(1, fit) / tile)));
@@ -143,25 +141,24 @@ export function StationMap({ origin, originIsDevice, pins, mode, height = 300, i
   const at = (point: Coordinates) => { const p = project(point); return { left: p.x * world - x0, top: p.y * world - y0 }; };
   const me = at(origin);
 
-  return <View style={[styles.map, { height }]} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
+  return <View style={[styles.map, { height }, style]} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
     <GestureDetector gesture={gestures}>
       <Animated.View style={[StyleSheet.absoluteFill, layerStyle]}>
         {tiles}
-        {/* Warm cream wash so the brand colours, not the map, carry the screen. */}
+        {/* Grey wash so the colour pins, not the map, carry the card. */}
         <View pointerEvents="none" style={[styles.wash, { left: -width, top: -height, width: width * 3, height: height * 3 }]} />
         {width > 0 && <>
           <View pointerEvents="none" style={[styles.halo, { left: me.left - 30, top: me.top - 30 }]} />
           <View pointerEvents="none" style={[originIsDevice ? styles.me : styles.preset, { left: me.left - 11, top: me.top - 11 }]} />
           {pins.slice().reverse().map(pin => {
             const best = pin.id === pins[0]?.id;
-            const size = best ? 56 : 40;
+            const size = best ? 44 : 34;
             const p = at(pin.coordinates);
             return <Pressable key={pin.id} onPress={onPinPress ? () => onPinPress(pin.id) : undefined}
-              accessibilityRole="button" accessibilityLabel={`${pin.count} ${pin.count === 1 ? theme.unitOne : theme.unit}`}
-              hitSlop={6}
+              accessibilityRole="button" accessibilityLabel={`Station ${pin.letter}`} hitSlop={6}
               style={[styles.pin, { left: p.left - size / 2, top: p.top - size / 2, width: size, height: size,
-                borderRadius: size / 2, backgroundColor: pinFill, borderWidth: best ? 5 : 3 }]}>
-              <Text allowFontScaling={false} style={[styles.pinText, { color: pinText, fontSize: best ? 22 : 16 }]}>{pin.count}</Text>
+                borderRadius: size / 2, backgroundColor: pin.color, borderWidth: best ? 2.5 : 1.5 }]}>
+              <Text allowFontScaling={false} style={[styles.pinText, { fontSize: best ? 20 : 15 }]}>{pin.letter}</Text>
             </Pressable>;
           })}
         </>}
@@ -188,17 +185,17 @@ function MapButton({ icon, label, onPress, disabled }: {
 }
 
 const styles = StyleSheet.create({
-  map: { overflow: "hidden", backgroundColor: colors.mapLand },
-  wash: { position: "absolute", backgroundColor: colors.cream, opacity: 0.3 },
-  halo: { position: "absolute", width: 60, height: 60, borderRadius: 30, backgroundColor: colors.mintDeep, opacity: 0.18 },
-  me: { position: "absolute", width: 22, height: 22, borderRadius: 11, backgroundColor: colors.mintDeep, borderWidth: 4, borderColor: colors.white },
+  map: { overflow: "hidden", backgroundColor: colors.mapLand, borderRadius: 30 },
+  // Light grey wash so the colour pins, not the map, carry the card.
+  wash: { position: "absolute", backgroundColor: colors.card, opacity: 0.5 },
+  halo: { position: "absolute", width: 60, height: 60, borderRadius: 30, backgroundColor: colors.ink, opacity: 0.08 },
+  me: { position: "absolute", width: 22, height: 22, borderRadius: 11, backgroundColor: colors.ink, borderWidth: 4, borderColor: colors.white },
   preset: { position: "absolute", width: 22, height: 22, borderRadius: 6, backgroundColor: colors.ink, borderWidth: 4, borderColor: colors.white },
-  pin: { position: "absolute", alignItems: "center", justifyContent: "center", borderColor: colors.white,
-    shadowColor: "#3A2A14", shadowOpacity: 0.18, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 4 },
-  pinText: { fontFamily: fonts.display },
+  pin: { position: "absolute", alignItems: "center", justifyContent: "center", borderColor: colors.ink },
+  pinText: { fontFamily: fonts.display, color: colors.ink },
   zoomControls: { position: "absolute", right: 14, gap: 8 },
-  mapButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.white, alignItems: "center", justifyContent: "center",
-    shadowColor: "#3A2A14", shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+  mapButton: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.card, alignItems: "center", justifyContent: "center",
+    borderWidth: 1.5, borderStyle: "dashed", borderColor: "rgba(38,38,38,0.35)" },
   pressed: { transform: [{ scale: 0.94 }] },
   disabled: { opacity: 0.4 },
   credit: { position: "absolute", left: 8, fontSize: 10, color: colors.grey, backgroundColor: "rgba(255,255,255,0.8)",

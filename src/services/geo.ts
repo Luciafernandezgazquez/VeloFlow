@@ -50,3 +50,15 @@ export function rankStations(stations: Station[], mode: "bike" | "spot", origin:
     return [{ ...station, coordinates: station.coordinates, count, distance: distanceMetres(origin, station.coordinates) }];
   }).sort((a, b) => a.distance - b.distance || b.count - a.count);
 }
+
+/** Screen angle from `from` to `to` in degrees: 0 = east (→), 90 = south (↓), clockwise. For the heavy arrows. */
+export function bearingDegrees(from: Coordinates, to: Coordinates): number {
+  const dx = (to.longitude - from.longitude) * Math.cos(from.latitude * Math.PI / 180);
+  const dy = -(to.latitude - from.latitude);
+  return Math.atan2(dy, dx) * 180 / Math.PI;
+}
+
+/** Rough walking time at 80 m per minute. */
+export function walkMinutes(metres: number): number {
+  return Math.max(1, Math.round(metres / 80));
+}
