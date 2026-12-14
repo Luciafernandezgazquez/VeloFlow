@@ -95,7 +95,7 @@ export default function Nearby() {
 
           {/* key: a new mode or starting point re-fits the map to the new stations. */}
           <StationMap key={`${mode}-${origin.label}`} origin={origin.coordinates} originIsDevice={origin.kind === "device"}
-            height={210} style={styles.map}
+            height={300} style={styles.map}
             pins={ranked.map((s, i) => ({ id: s.id, coordinates: s.coordinates, letter: LETTERS[i] ?? "", color: theme.ranks[i] ?? colors.white }))}
             onPinPress={id => open(id, LETTERS[ranked.findIndex(s => s.id === id)] ?? "")} />
 
