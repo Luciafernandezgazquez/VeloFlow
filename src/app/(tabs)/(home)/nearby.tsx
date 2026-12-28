@@ -1,7 +1,7 @@
 import { Redirect, router, useFocusEffect } from "expo-router";
 import { type ReactElement, useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeInDown, ReduceMotion } from "react-native-reanimated";
+import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Mascot } from "@/components/flow/artwork";
 import { CityBikesCredit } from "@/components/flow/frame";
@@ -12,7 +12,7 @@ import { NAV_SPACE } from "@/components/ui/bottom-nav";
 import { Button } from "@/components/ui/button";
 import { TopNav } from "@/components/ui/top-nav";
 import { Headline, Txt } from "@/components/ui/text";
-import { colors, LETTERS, modes, otherMode, radius } from "@/design/flow";
+import { colors, LETTERS, modes, motion, otherMode, radius } from "@/design/flow";
 import { bearingDegrees, formatDistance, rankStations } from "@/services/geo";
 import { clock, isStale, timeAgo } from "@/services/time";
 import { useSession } from "@/state/session";
@@ -25,6 +25,12 @@ export default function Nearby() {
   const { mode, setMode, origin } = useSession();
   const { stations, fetchedAt, loading, failed, refresh } = useStations();
   const [pulling, setPulling] = useState(false);
+  // Bikes ↔ docks from the bottom nav: no screen change, the content crossfades in (220 ms).
+  // Not on first appearance, which already has the screen's own crossfade.
+  const [shownMode, setShownMode] = useState(mode);
+  const [switched, setSwitched] = useState(false);
+  if (mode !== shownMode) { setShownMode(mode); setSwitched(true); }
+  const modeFade = switched ? FadeIn.duration(motion.duration).easing(motion.easing).reduceMotion(ReduceMotion.System) : undefined;
 
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
@@ -70,11 +76,12 @@ export default function Nearby() {
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pullToRefresh()} tintColor={colors.ink} />}>
         <TopNav />
 
+        <Animated.View key={mode} entering={modeFade} style={styles.modeContent}>
         {empty ? <View style={styles.pad}>{empty}</View> : <>
           <View style={styles.pad}>
             <Headline lines={theme.title} />
             <Pressable accessibilityRole="button" accessibilityLabel={`${fromLabel}. Change starting point`}
-              onPress={() => router.push({ pathname: "/origin", params: { from: "nearby" } })}>
+              onPress={() => router.push("/origin")}>
               <Txt variant="caption" color={colors.greyText} style={styles.caption}>
                 {fromLabel} · {fetchedAt ? `updated ${timeAgo(new Date(fetchedAt))}` : "loading live data"}
               </Txt>
@@ -99,8 +106,7 @@ export default function Nearby() {
           <View style={styles.stack}>
             {ranked.map((s, i) => {
               const stale = isStale(s.observedAt);
-              return <Animated.View key={s.id} style={{ zIndex: ranked.length - i }}
-                entering={FadeInDown.delay(i * 50).duration(280).reduceMotion(ReduceMotion.System)}>
+              return <View key={s.id} style={{ zIndex: ranked.length - i }}>
                 <StationCard first={i === 0} last={i === ranked.length - 1}
                   letter={LETTERS[i] ?? ""} color={theme.ranks[i] ?? colors.white}
                   name={s.displayName} count={s.count} unit={s.count === 1 ? theme.unitOne : theme.unit}
@@ -108,7 +114,7 @@ export default function Nearby() {
                   meta={`seen ${timeAgo(s.observedAt)}`}
                   warning={s.count <= 2 ? (mode === "spot" ? "filling up fast" : "only a few left") : stale ? "may have changed" : undefined}
                   onPress={() => open(s.id, LETTERS[i] ?? "")} />
-              </Animated.View>;
+              </View>;
             })}
           </View>
           <View style={styles.pad}>
@@ -117,6 +123,7 @@ export default function Nearby() {
             </Txt>
           </View>
         </>}
+        </Animated.View>
         <CityBikesCredit />
       </ScrollView>
     </SafeAreaView>
@@ -126,6 +133,7 @@ export default function Nearby() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: 16, gap: 14, width: "100%", maxWidth: 540, alignSelf: "center" },
+  modeContent: { gap: 14 },
   pad: { paddingHorizontal: 8 },
   caption: { marginTop: 8 },
   map: { borderRadius: radius.card },

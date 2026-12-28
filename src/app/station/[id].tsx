@@ -1,13 +1,13 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import Animated, { FadeInDown, ReduceMotion, ZoomIn } from "react-native-reanimated";
+import Animated, { ReduceMotion, ZoomIn } from "react-native-reanimated";
 import { FlowFrame } from "@/components/flow/frame";
 import { StateMessage } from "@/components/flow/state-message";
 import { Button, CircleButton } from "@/components/ui/button";
 import { Arrow, LetterBadge } from "@/components/ui/shapes";
 import { Headline, Txt } from "@/components/ui/text";
-import { colors, modes, otherMode, radius } from "@/design/flow";
+import { colors, modes, motion, otherMode, radius } from "@/design/flow";
 import { openDirections } from "@/services/directions";
 import { bearingDegrees, distanceMetres, formatDistance, walkMinutes } from "@/services/geo";
 import { countFor, type Station } from "@/services/stations";
@@ -69,8 +69,7 @@ function StationView({ station, letter, favourite, onToggleFavourite }: {
   }
 
   return <View style={styles.body}>
-    <Animated.View entering={FadeInDown.duration(280).reduceMotion(ReduceMotion.System)}
-      style={[styles.hero, { backgroundColor: theme.surface }]}>
+    <View style={[styles.hero, { backgroundColor: theme.surface }]}>
       <View style={styles.heroTop}>
         <View style={styles.row}>
           <LetterBadge letter={letter} />
@@ -86,14 +85,15 @@ function StationView({ station, letter, favourite, onToggleFavourite }: {
       </View>
       <View style={styles.heroBottom}>
         {angle !== null ? <Arrow size={92} angle={angle} /> : <View />}
-        <Animated.View entering={ZoomIn.springify().damping(14).reduceMotion(ReduceMotion.System)} style={styles.count}
+        {/* The one in-screen animation here: the big number appears (220 ms, no bounce). */}
+        <Animated.View entering={ZoomIn.duration(motion.duration).easing(motion.easing).reduceMotion(ReduceMotion.System)} style={styles.count}
           accessible accessibilityLabel={count === null ? `${theme.unit} unknown` : `${count} ${count === 1 ? theme.unitOne : theme.unit}`}>
           <Txt variant="label">{count === null ? `${theme.unit} unknown` : theme.ready}</Txt>
           <Txt variant="numberXL" style={styles.bigNumber} adjustsFontSizeToFit numberOfLines={1}>
             {count === null ? "?" : String(count)}</Txt>
         </Animated.View>
       </View>
-    </Animated.View>
+    </View>
 
     {station.open === false && <View style={styles.closed} accessibilityRole="alert">
       <Txt variant="label" color={colors.white}>This station is reporting as closed right now.</Txt>

@@ -6,13 +6,12 @@ import { Image } from "expo-image";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { View } from "react-native";
 import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { useReducedMotion } from "react-native-reanimated";
 import { FlowLoading } from "@/components/flow/loading";
-import { BottomNav } from "@/components/ui/bottom-nav";
 import { waveLayers } from "@/components/flow/welcome-mascot";
-import { colors } from "@/design/flow";
+import { colors, motion } from "@/design/flow";
 import { AuthProvider, useAuth } from "@/state/auth";
 import { FavouritesProvider } from "@/state/favourites";
 import { SessionProvider } from "@/state/session";
@@ -46,26 +45,27 @@ export default function RootLayout() {
   </SessionProvider></AuthProvider></GestureHandlerRootView>;
 }
 
-/** Logged out: only the login routes exist. Logged in: the app. Flipping the guard redirects by itself. */
+/** Logged out: only the login routes exist. Logged in: the tabs, plus screens that open over them.
+ *  Every change is the same 220 ms crossfade (instant with Reduce Motion). */
 function RootNavigator({ assetsReady }: { assetsReady: boolean }) {
   const { user, loading } = useAuth();
+  const reduceMotion = useReducedMotion();
   // Keep the splash until fonts, artwork and the stored session are ready, so nothing flashes.
   if (!assetsReady || loading) return <FlowLoading />;
-  // The bottom nav lives here, above the screens, so its active circle can glide between tabs.
-  return <View style={{ flex: 1 }}><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+  return <Stack screenOptions={{
+    headerShown: false, contentStyle: { backgroundColor: colors.bg },
+    animation: reduceMotion ? "none" : "fade", animationDuration: motion.duration,
+  }}>
     <Stack.Protected guard={!user}>
       <Stack.Screen name="login" options={{ gestureEnabled: false }} />
     </Stack.Protected>
     <Stack.Protected guard={!!user}>
-      <Stack.Screen name="index" />
-      <Stack.Screen name="origin" />
-      <Stack.Screen name="nearby" options={{ animation: "fade_from_bottom" }} />
-      <Stack.Screen name="station/[id]" />
-      <Stack.Screen name="favourites" />
-      <Stack.Screen name="help" options={{ animation: "fade" }} />
-      <Stack.Screen name="you" options={{ animation: "fade" }} />
+      <Stack.Screen name="(tabs)" />
+      {/* Swipe back still works here, and fades like the rest instead of sliding. */}
+      <Stack.Screen name="station/[id]" options={{ animationMatchesGesture: true }} />
+      <Stack.Screen name="origin" options={{ animationMatchesGesture: true }} />
       <Stack.Screen name="settings" />
       <Stack.Screen name="calendar" />
     </Stack.Protected>
-  </Stack>{user && <BottomNav />}</View>;
+  </Stack>;
 }

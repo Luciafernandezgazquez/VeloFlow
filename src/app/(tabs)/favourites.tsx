@@ -38,7 +38,7 @@ export default function Favourites() {
         {!ready ? <ActivityIndicator color={colors.ink} /> : !ids.length ?
           <StateMessage pose="waving" title={["no favourites", "yet"]}
             body="Tap the heart on any station to keep it here for next time.">
-            <Button label="find a station" onPress={() => router.replace("/")} />
+            <Button label="find a station" onPress={() => router.navigate("/")} />
           </StateMessage> :
           <View>
             {ids.map((id, i) => {

@@ -1,6 +1,17 @@
 // Design tokens — mirror the Figma "SCREEN PLAN v2 — bold & typographic" variables and text styles.
 // Grey background, flat colour blocks, black text on every colour. Bike mode = terracotta, spot mode = mint.
 
+import { Easing as NavEasing } from "react-native";
+import { Easing } from "react-native-reanimated";
+
+/** One motion style for the whole app: short, calm, ease-out. Use these for every transition.
+ *  `easing` is for reanimated; `navEasing` for React Navigation transition specs (tabs). */
+export const motion = {
+  duration: 220,
+  easing: Easing.out(Easing.cubic),
+  navEasing: NavEasing.out(NavEasing.cubic),
+} as const;
+
 export const colors = {
   bg: "#EDEDEA", // v2/bg — every screen
   card: "#F7F7F5", // v2/card — neutral cards, dock, buttons

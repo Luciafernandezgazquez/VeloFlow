@@ -1,7 +1,6 @@
 import { router, useFocusEffect } from "expo-router";
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
-import Animated, { FadeInDown, ReduceMotion } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ModeCard } from "@/components/flow/mode-card";
 import { WelcomeMascot } from "@/components/flow/welcome-mascot";
@@ -38,12 +37,21 @@ export default function Home() {
     return failed ? "live counts unavailable right now" : "live availability from Velo";
   };
 
+  // No starting point yet: pick one first (origin opens over the tabs), then continue to Nearby
+  // from here, so Nearby opens inside the home tab.
+  const nearbyNext = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (!nearbyNext.current) return;
+    nearbyNext.current = false;
+    if (origin) router.push("/nearby");
+  }, [origin]));
+
   function choose(mode: TravelMode) {
     setMode(mode);
-    router.push(origin ? "/nearby" : "/origin");
+    if (origin) { router.push("/nearby"); return; }
+    nearbyNext.current = true;
+    router.push("/origin");
   }
-
-  const enter = (i: number) => FadeInDown.delay(80 * i).duration(320).reduceMotion(ReduceMotion.System);
 
   return <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
     <View style={[styles.page, { paddingBottom: navReservedHeight(insets.bottom) + NAV_GAP }]}>
@@ -56,12 +64,12 @@ export default function Home() {
         <WelcomeMascot size={Math.min(width * (short ? 0.28 : 0.36), short ? 104 : 140)} />
       </View>
       <View style={styles.cards}>
-        <Animated.View style={styles.card} entering={enter(1)}>
+        <View style={styles.card}>
           <ModeCard mode="bike" total={total("bike")} hint={hint("bike")} compact={short} onPress={() => choose("bike")} />
-        </Animated.View>
-        <Animated.View style={styles.card} entering={enter(2)}>
+        </View>
+        <View style={styles.card}>
           <ModeCard mode="spot" total={total("spot")} hint={hint("spot")} compact={short} onPress={() => choose("spot")} />
-        </Animated.View>
+        </View>
       </View>
     </View>
   </SafeAreaView>;

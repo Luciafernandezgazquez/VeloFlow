@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from "expo-router";
+import { router } from "expo-router";
 import { useState } from "react";
 import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Mascot } from "@/components/flow/artwork";
@@ -25,14 +25,14 @@ const letters = ["C", "G", "M", "S", "Z", "E"];
 export default function OriginScreen() {
   const { width } = useWindowDimensions();
   const { mode, setOrigin } = useSession();
-  // Opened from Nearby or the dock → go back. Opened from Home → continue to Nearby.
-  const { from } = useLocalSearchParams<{ from?: string }>();
+  // Origin opens over the tabs. Picking one goes back: Nearby shows the new starting point,
+  // and Home (first time) continues to Nearby by itself.
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState<keyof typeof notices | null>(null);
 
   function go(origin: Origin) {
     setOrigin(origin);
-    if (from === "nearby" && router.canGoBack()) router.back();
+    if (router.canGoBack()) router.back();
     else router.replace("/nearby");
   }
 

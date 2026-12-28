@@ -1,6 +1,5 @@
 import { type ReactNode } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
-import Animated, { FadeInDown, ReduceMotion } from "react-native-reanimated";
 import { Headline, Txt } from "@/components/ui/text";
 import { colors } from "@/design/flow";
 import { Mascot, type Pose } from "./artwork";
@@ -10,12 +9,13 @@ export function StateMessage({ pose, title, body, children }: {
   pose: Pose; title: readonly [string, string]; body?: string; children?: ReactNode;
 }) {
   const { width } = useWindowDimensions();
-  return <Animated.View style={styles.wrap} entering={FadeInDown.duration(260).reduceMotion(ReduceMotion.System)}>
+  // No entrance animation: it appears with the screen's crossfade.
+  return <View style={styles.wrap}>
     <Headline lines={title} />
     <View style={styles.art}><Mascot pose={pose} size={Math.min(width * 0.8, 320)} /></View>
     {body && <Txt color={colors.greyText}>{body}</Txt>}
     {children && <View style={styles.actions}>{children}</View>}
-  </Animated.View>;
+  </View>;
 }
 
 const styles = StyleSheet.create({
