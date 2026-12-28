@@ -6,7 +6,7 @@ import { Platform } from "react-native";
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
-/** `null` when .env.local has no Supabase keys — the app then keeps favourites on the device only. */
+/** `null` when .env.local has no Supabase keys — login then shows that it isn't set up. */
 export const supabase: SupabaseClient | null = url && key ? createClient(url, key, {
   auth: {
     ...(Platform.OS !== "web" ? { storage: AsyncStorage } : {}),
@@ -16,21 +16,7 @@ export const supabase: SupabaseClient | null = url && key ? createClient(url, ke
   },
 }) : null;
 
-/** Signs in anonymously (no account screen) so favourites can sync to the `favourites` table.
- *  Needs "Allow anonymous sign-ins" enabled in Supabase → Authentication → Sign In / Providers.
- *  Returns null whenever sync isn't possible; callers fall back to local storage. */
-export async function syncUserId(): Promise<string | null> {
-  if (!supabase) return null;
-  try {
-    const { data } = await supabase.auth.getSession();
-    if (data.session?.user) return data.session.user.id;
-    const { data: signedIn, error } = await supabase.auth.signInAnonymously();
-    return error ? null : signedIn.user?.id ?? null;
-  } catch {
-    return null;
-  }
-}
-
+// Favourites of the logged-in user (RLS: user_id = auth.uid(), see supabase/favourites.sql).
 export async function loadRemoteFavourites(userId: string): Promise<string[] | null> {
   if (!supabase) return null;
   const { data, error } = await supabase.from("favourites").select("station_id").eq("user_id", userId);

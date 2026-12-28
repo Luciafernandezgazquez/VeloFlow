@@ -9,7 +9,7 @@
 
 VELO helps people in Antwerp find a nearby Velo station to pick up a bicycle or return one. Users choose what they need and immediately see a short, readable list of useful stations based on availability and distance. A map is not required for the main task.
 
-The essential MVP contains four screens, two availability modes, live station information, optional location, external directions, and locally saved favourites. It does not require an account or custom backend.
+The essential MVP contains four screens behind a short login, two availability modes, live station information, optional location, external directions, and favourites saved to the user's account. Every user has an account: they log in with Google or with a 6-digit code sent by email (Supabase Auth), with no password. There is no custom backend beyond Supabase.
 
 ## 2. Target audience and usage context
 
@@ -76,12 +76,13 @@ Fetch the network once for shared use across screens. Refresh on entry when data
 
 ### Essential MVP
 
+0. **Log in:** Continue with Google, or enter an email address, receive a 6-digit code, and type or paste it. No passwords. A Google login with the same email opens the same account. The session is remembered on the device until the user logs out.
 1. **Choose a mode:** Home offers “I need a bike” and “I need a spot”. Nearby allows switching modes without restarting the flow.
 2. **Find useful stations:** Bike Mode uses `free_bikes > 0`; Spot Mode uses `empty_slots > 0`. Sort qualifying stations by ascending straight-line distance, with the relevant availability count as a tie-breaker. Start with the nearest 10 and offer “Show more” rather than an arbitrary radius that could hide all results.
 3. **Choose an origin:** Request foreground location only after the user chooses to use it. If denied or unavailable, offer a small list of preset Antwerp landmarks, including Antwerp Central. Clearly label distances as “from Antwerp Central”, for example, instead of implying they are from the device.
 4. **Inspect a station:** Show both availability counts, location, distance, and observation time.
 5. **Open directions:** Launch the device's maps application using station coordinates. Handle failure with a readable message and keep the coordinates visible.
-6. **Save favourites:** Toggle a station's favourite status from the list or details. Persist station IDs locally and restore them after restarting. Refresh their availability from the shared API data.
+6. **Save favourites:** Toggle a station's favourite status from the list or details. Favourites belong to the account (Supabase `favourites` table) and come back after logging out and in again. The device keeps a copy for instant display; on first login, favourites already saved on the device are merged into the account. Refresh their availability from the shared API data.
 7. **Read availability visually:** Filled circles represent bikes; outlined circles represent free docks. Always accompany graphics with exact numeric labels.
 
 Distance uses a Haversine calculation and is labelled as approximate straight-line distance, not walking distance. No routing API or journey-time estimation is required.
@@ -94,16 +95,18 @@ Map browsing, automatic foreground polling, advanced recommendation scores, sear
 
 | Screen | Purpose | Essential content and actions |
 | --- | --- | --- |
+| Login | Identify the user without a password | "welcome to velo flow" headline, waving mascot, email field, "send me a code", note that no password is needed, "continue with Google" |
+| Login code | Confirm the email | "check your inbox" headline, six code boxes (auto-advance, paste, numeric keyboard), "log in", "send a new code" after 60 s, "use a different email" |
 | Home | Choose the immediate task | VELO identity, two large mode buttons, access to favourites |
 | Nearby | Find a suitable station | Mode switch, selected origin, location action, ranked list, relevant counts, approximate distances, refresh and favourites actions |
 | Station Detail | Confirm a station and act | Station name, bikes, empty docks, freshness, coordinates or verified location label, distance, favourite toggle, directions |
-| Favourites | Revisit saved stations | Saved station list, both counts, distance when available, remove action, tap to details |
+| Favourites | Revisit saved stations | Saved station list, both counts, distance when available, remove action, tap to details, account email and "log out" |
 
 Keep unavailable favourite stations visible with clear zero or unknown labels. If a saved ID disappears from the API, show “Station unavailable” with an option to remove it. Do not invent a street address from a station name or coordinates.
 
 ## 8. User flow
 
-1. Open Home and choose “I need a bike” or “I need a spot”.
+1. Log in with Google or with email and the 6-digit code (skipped while a valid session is remembered). Then open Home and choose “I need a bike” or “I need a spot”.
 2. On first use, explain the origin choice: use current location or select a preset Antwerp location.
 3. If current location is selected, request permission. If denied or unsuccessful, continue with the preset selector.
 4. Fetch station data and show suitable stations ordered by distance from the chosen origin.
@@ -128,7 +131,12 @@ Prioritise a polished list-based experience. Dynamic graphics should reflect dat
 
 | State | Expected behaviour |
 | --- | --- |
-| First open | Show the two main tasks; explain location when an origin is needed |
+| Logged out / first open | Show only the login screens; after login, show the two main tasks and explain location when an origin is needed |
+| Invalid email | Explain in plain words before sending anything |
+| Wrong or expired code | Clear the boxes, explain, and offer "send a new code" |
+| Too many attempts | Ask the user to wait a minute; "send a new code" stays disabled for 60 s after each send |
+| No internet during login | Say there is no connection and let the user retry |
+| Logged out | Clear favourites from the device; they return from the account at the next login |
 | Location permission pending | Keep preset-origin selection available |
 | Location denied, disabled, or timed out | Explain briefly and offer Antwerp presets; provide a retry or settings action where appropriate |
 | Loading stations | Show a clear loading indicator and prevent duplicate refresh requests |
@@ -153,10 +161,11 @@ Persisting station responses for offline use is optional; the MVP only retains t
 - Use TypeScript models with runtime checks at the API boundary.
 - Use a small shared state layer for station data, selected mode, origin, and favourites. Avoid adding a state-management dependency unless necessary.
 - Choose an SDK-compatible foreground location module and local persistent storage solution after checking current documentation. No background location is needed.
-- Store only favourite station IDs and any necessary fallback display labels. Do not persist device location in the MVP.
+- Authentication: Supabase Auth with email one-time codes (`signInWithOtp` + `verifyOtp`, type `email`) or Google (`signInWithOAuth` in an in-app browser via `expo-web-browser`, then `setSession`). The session is persisted with AsyncStorage and checked with Supabase (`getUser`) at startup. Logged in = a non-anonymous user with an email who signed in with email or Google; anything else is signed out. Logged-out users only reach the login routes (Expo Router `Stack.Protected`).
+- Favourites are stored per user in Supabase with row level security (`user_id = auth.uid()`), plus a device copy that is cleared on logout. Store only favourite station IDs. Do not persist device location in the MVP.
 - Use device maps for directions; no embedded map dependency is required.
 - Support safe areas, different screen sizes, accessible text sizes, and efficient rendering of station lists.
-- No custom backend, authentication, payments, reservations, or bicycle unlocking.
+- No custom backend beyond Supabase, no passwords, payments, reservations, or bicycle unlocking.
 - Add dependencies only during implementation, using Expo's compatible installation command and the project's package manager. This planning task installs nothing.
 - Run lint and TypeScript checks during development. Verify both iOS and Android with available devices or simulators, and record any platform that could not be tested.
 
@@ -176,7 +185,7 @@ MVP acceptance checks:
 - Ranking uses the selected origin and presents approximate distances honestly.
 - Denying location does not block the task.
 - Details and directions refer to the selected station.
-- Favourites survive an app restart and can be removed.
+- A user can log in with an emailed code, and their favourites survive an app restart and logging out and back in, and can be removed.
 - Loading, empty, failed requests, unknown data, and first-open flows are understandable.
 - Availability remains readable without colour or circle graphics alone.
 - Lint and typecheck pass, with platform validation results recorded.

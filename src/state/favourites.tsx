@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { loadRemoteFavourites, removeRemoteFavourite, saveRemoteFavourite, syncUserId } from "@/services/supabase";
+import { loadRemoteFavourites, removeRemoteFavourite, saveRemoteFavourite } from "@/services/supabase";
+import { useAuth } from "@/state/auth";
 
 const STORAGE_KEY = "veloflow.favourites.v1";
 
@@ -16,14 +17,27 @@ type FavouritesValue = {
 
 const FavouritesContext = createContext<FavouritesValue | null>(null);
 
-/** The device is the source of truth (works offline, no account).
- *  When Supabase keys and anonymous sign-ins are available, changes are mirrored to the `favourites` table. */
+/** Favourites belong to the logged-in account (Supabase `favourites` table).
+ *  The device keeps a copy so the list shows instantly and survives a bad connection.
+ *  On login the device copy is merged into the account; on logout it is cleared. */
 export function FavouritesProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
   const [ids, setIds] = useState<string[]>([]);
-  const [ready, setReady] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const userId = useRef<string | null>(null);
+  const idsRef = useRef<string[]>([]);
+  const previousUser = useRef<string | null>(null);
 
+  const persist = useCallback((next: string[]) => {
+    idsRef.current = next;
+    setIds(next);
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+      .then(() => setError(null))
+      .catch(() => setError("Couldn't save favourites on this device. They'll be kept until you close the app."));
+  }, []);
+
+  // 1. Device copy, read once.
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -36,43 +50,58 @@ export function FavouritesProvider({ children }: { children: ReactNode }) {
         if (active) setError("Favourites couldn't be loaded on this device.");
       }
       if (!active) return;
+      idsRef.current = local;
       setIds(local);
-      setReady(true);
-      // Optional cloud sync, never blocking the UI.
-      const id = await syncUserId();
-      if (!active || !id) return;
-      userId.current = id;
-      const remote = await loadRemoteFavourites(id);
-      if (!active || !remote) return;
-      const merged = Array.from(new Set([...local, ...remote]));
-      setIds(merged);
-      void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(merged)).catch(() => {});
-      for (const stationId of local) if (!remote.includes(stationId)) void saveRemoteFavourite(id, stationId).catch(() => {});
+      setLoaded(true);
     })();
     return () => { active = false; };
   }, []);
 
-  const persist = useCallback((next: string[]) => {
-    setIds(next);
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next))
-      .then(() => setError(null))
-      .catch(() => setError("Couldn't save favourites on this device. They'll be kept until you close the app."));
-  }, []);
+  // 2. Follow the account: merge on login, clear on logout.
+  useEffect(() => {
+    if (!loaded) return;
+    const before = previousUser.current;
+    previousUser.current = userId;
+
+    if (!userId) {
+      if (before) {
+        // Logged out: don't leave this account's favourites on a shared phone.
+        idsRef.current = [];
+        setIds([]);
+        setError(null);
+        void AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
+      }
+      return;
+    }
+
+    let active = true;
+    void (async () => {
+      const remote = await loadRemoteFavourites(userId).catch(() => null);
+      if (!active || !remote) return;
+      const local = idsRef.current;
+      persist(Array.from(new Set([...local, ...remote])));
+      // Favourites saved on this device before logging in move into the account.
+      for (const stationId of local) {
+        if (!remote.includes(stationId)) void saveRemoteFavourite(userId, stationId).catch(() => {});
+      }
+    })();
+    return () => { active = false; };
+  }, [loaded, userId, persist]);
 
   const remove = useCallback((id: string) => {
     persist(ids.filter(existing => existing !== id));
-    if (userId.current) void removeRemoteFavourite(userId.current, id).catch(() => {});
-  }, [ids, persist]);
+    if (userId) void removeRemoteFavourite(userId, id).catch(() => {});
+  }, [ids, persist, userId]);
 
   const toggle = useCallback((id: string) => {
     if (ids.includes(id)) { remove(id); return; }
     persist([...ids, id]);
-    if (userId.current) void saveRemoteFavourite(userId.current, id).catch(() => {});
-  }, [ids, persist, remove]);
+    if (userId) void saveRemoteFavourite(userId, id).catch(() => {});
+  }, [ids, persist, remove, userId]);
 
   const value = useMemo<FavouritesValue>(() => ({
-    ids, ready, error, toggle, remove, isFavourite: id => ids.includes(id),
-  }), [ids, ready, error, toggle, remove]);
+    ids, ready: loaded, error, toggle, remove, isFavourite: id => ids.includes(id),
+  }), [ids, loaded, error, toggle, remove]);
 
   return <FavouritesContext.Provider value={value}>{children}</FavouritesContext.Provider>;
 }

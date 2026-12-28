@@ -27,7 +27,8 @@ export function FlowFrame({ children, back, right, withDock = false, scrollProps
   scrollProps?: Pick<ComponentProps<typeof ScrollView>, "ref" | "onScroll" | "scrollEventThrottle" | "refreshControl">;
 }) {
   return <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
-    <ScrollView {...scrollProps} contentContainerStyle={styles.scroll}>
+    <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets {...scrollProps}
+      contentContainerStyle={styles.scroll}>
       <SafeAreaView edges={["bottom"]} style={[styles.page, withDock && { paddingBottom: DOCK_SPACE }]}>
         {(back || right) && <View style={styles.topRow}>
           {back ? <CircleButton icon="back" label="Go back" onPress={back} /> : <View />}

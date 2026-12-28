@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { FlowLoading } from "@/components/flow/loading";
 import { waveLayers } from "@/components/flow/welcome-mascot";
 import { colors } from "@/design/flow";
+import { AuthProvider, useAuth } from "@/state/auth";
 import { FavouritesProvider } from "@/state/favourites";
 import { SessionProvider } from "@/state/session";
 import { StationsProvider } from "@/state/stations";
@@ -33,18 +34,31 @@ export default function RootLayout() {
   // If fonts fail to load the app still works with system fonts.
   const ready = artReady && (fontsLoaded || !!fontError);
 
-  return <GestureHandlerRootView style={{ flex: 1 }}><SessionProvider>
+  return <GestureHandlerRootView style={{ flex: 1 }}><AuthProvider><SessionProvider>
     <StationsProvider>
       <FavouritesProvider>
         <StatusBar style="dark" />
-        {ready ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-          <Stack.Screen name="index" />
-          <Stack.Screen name="origin" />
-          <Stack.Screen name="nearby" options={{ animation: "fade_from_bottom" }} />
-          <Stack.Screen name="station/[id]" />
-          <Stack.Screen name="favourites" />
-        </Stack> : <FlowLoading />}
+        <RootNavigator assetsReady={ready} />
       </FavouritesProvider>
     </StationsProvider>
-  </SessionProvider></GestureHandlerRootView>;
+  </SessionProvider></AuthProvider></GestureHandlerRootView>;
+}
+
+/** Logged out: only the login routes exist. Logged in: the app. Flipping the guard redirects by itself. */
+function RootNavigator({ assetsReady }: { assetsReady: boolean }) {
+  const { user, loading } = useAuth();
+  // Keep the splash until fonts, artwork and the stored session are ready, so nothing flashes.
+  if (!assetsReady || loading) return <FlowLoading />;
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+    <Stack.Protected guard={!user}>
+      <Stack.Screen name="login" options={{ gestureEnabled: false }} />
+    </Stack.Protected>
+    <Stack.Protected guard={!!user}>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="origin" />
+      <Stack.Screen name="nearby" options={{ animation: "fade_from_bottom" }} />
+      <Stack.Screen name="station/[id]" />
+      <Stack.Screen name="favourites" />
+    </Stack.Protected>
+  </Stack>;
 }
