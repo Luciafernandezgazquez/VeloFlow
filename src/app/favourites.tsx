@@ -1,17 +1,15 @@
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { FlowFrame } from "@/components/flow/frame";
 import { StateMessage } from "@/components/flow/state-message";
 import { StationCard } from "@/components/stations/station-card";
 import { Button } from "@/components/ui/button";
-import { Dock } from "@/components/ui/dock";
 import { Icon } from "@/components/ui/icon";
 import { Headline, Txt } from "@/components/ui/text";
 import { colors, favouriteColors, modes, otherMode, radius } from "@/design/flow";
 import { bearingDegrees, distanceMetres, formatDistance } from "@/services/geo";
 import { countFor } from "@/services/stations";
-import { useAuth } from "@/state/auth";
 import { useFavourites } from "@/state/favourites";
 import { useSession } from "@/state/session";
 import { useStations } from "@/state/stations";
@@ -19,17 +17,14 @@ import { useStations } from "@/state/stations";
 // Figma v2 09 · Favourites: same stacked cards, in accent colours so they read as "yours".
 export default function Favourites() {
   const { ids, ready, error, remove } = useFavourites();
-  const { user, signOut } = useAuth();
-  const [signingOut, setSigningOut] = useState(false);
-  const { mode, setMode, origin } = useSession();
+  const { mode, origin } = useSession();
   const { byId, stations, loading, failed, refresh } = useStations();
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
-  const back = () => router.canGoBack() ? router.back() : router.replace("/");
   const theme = modes[mode];
   const other = otherMode(mode);
 
   return <View style={styles.screen}>
-    <FlowFrame back={back} withDock>
+    <FlowFrame nav>
       <View style={styles.body}>
         <View style={styles.pad}>
           <Headline lines={["your", "favourites"]} />
@@ -84,18 +79,8 @@ export default function Favourites() {
             </Txt>
           </View>}
 
-        {user && <View style={styles.account}>
-          <View style={styles.accountText}>
-            <Txt variant="caption" color={colors.greyText}>logged in as</Txt>
-            <Txt variant="label" numberOfLines={1}>{user.email ?? "your account"}</Txt>
-          </View>
-          <Button variant="outline" label="log out" busy={signingOut}
-            accessibilityHint="Your favourites stay in your account"
-            onPress={() => { setSigningOut(true); void signOut(); }} />
-        </View>}
       </View>
     </FlowFrame>
-    <Dock mode={mode} onModeChange={setMode} />
   </View>;
 }
 
@@ -111,6 +96,4 @@ const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
   remove: { minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" },
   hint: { paddingHorizontal: 8, paddingTop: 12 },
-  account: { marginTop: "auto", gap: 12, padding: 20, borderRadius: radius.card, backgroundColor: colors.card },
-  accountText: { gap: 2 },
 });

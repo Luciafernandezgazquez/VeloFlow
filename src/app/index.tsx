@@ -5,7 +5,6 @@ import Animated, { FadeInDown, ReduceMotion } from "react-native-reanimated";
 import { FlowFrame } from "@/components/flow/frame";
 import { ModeCard } from "@/components/flow/mode-card";
 import { WelcomeMascot } from "@/components/flow/welcome-mascot";
-import { Dock } from "@/components/ui/dock";
 import { Headline, Txt } from "@/components/ui/text";
 import { colors, type TravelMode } from "@/design/flow";
 import { greeting } from "@/services/time";
@@ -38,7 +37,7 @@ export default function Home() {
   const enter = (i: number) => FadeInDown.delay(80 * i).duration(320).reduceMotion(ReduceMotion.System);
 
   return <View style={styles.screen}>
-    <FlowFrame withDock>
+    <FlowFrame nav>
       <View style={styles.body}>
         <View style={styles.intro}>
           <View style={styles.introText}>
@@ -55,7 +54,6 @@ export default function Home() {
         </Animated.View>
       </View>
     </FlowFrame>
-    <Dock label={origin ? origin.label.toLowerCase() : "antwerp"} />
   </View>;
 }
 

@@ -8,8 +8,9 @@ import { CityBikesCredit } from "@/components/flow/frame";
 import { StateMessage } from "@/components/flow/state-message";
 import { StationMap } from "@/components/flow/station-map";
 import { StationCard } from "@/components/stations/station-card";
-import { Button, CircleButton } from "@/components/ui/button";
-import { Dock, DOCK_SPACE } from "@/components/ui/dock";
+import { NAV_SPACE } from "@/components/ui/bottom-nav";
+import { Button } from "@/components/ui/button";
+import { TopNav } from "@/components/ui/top-nav";
 import { Headline, Txt } from "@/components/ui/text";
 import { colors, LETTERS, modes, otherMode, radius } from "@/design/flow";
 import { bearingDegrees, formatDistance, rankStations } from "@/services/geo";
@@ -65,13 +66,9 @@ export default function Nearby() {
 
   return <View style={styles.screen}>
     <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: DOCK_SPACE + 24 }]}
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: NAV_SPACE + 24 }]}
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pullToRefresh()} tintColor={colors.ink} />}>
-        <View style={styles.topRow}>
-          <CircleButton icon="back" label="Back to home" onPress={() => router.canGoBack() ? router.back() : router.replace("/")} />
-          <CircleButton icon="chevronDown" label={`Distances ${fromLabel}. Change starting point`}
-            onPress={() => router.push({ pathname: "/origin", params: { from: "nearby" } })} />
-        </View>
+        <TopNav />
 
         {empty ? <View style={styles.pad}>{empty}</View> : <>
           <View style={styles.pad}>
@@ -123,14 +120,12 @@ export default function Nearby() {
         <CityBikesCredit />
       </ScrollView>
     </SafeAreaView>
-    <Dock mode={mode} onModeChange={setMode} />
   </View>;
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: 16, gap: 14, width: "100%", maxWidth: 540, alignSelf: "center" },
-  topRow: { flexDirection: "row", justifyContent: "space-between", paddingTop: 8 },
   pad: { paddingHorizontal: 8 },
   caption: { marginTop: 8 },
   map: { borderRadius: radius.card },

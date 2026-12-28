@@ -6,9 +6,11 @@ import { Image } from "expo-image";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { View } from "react-native";
 import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { FlowLoading } from "@/components/flow/loading";
+import { BottomNav } from "@/components/ui/bottom-nav";
 import { waveLayers } from "@/components/flow/welcome-mascot";
 import { colors } from "@/design/flow";
 import { AuthProvider, useAuth } from "@/state/auth";
@@ -49,7 +51,8 @@ function RootNavigator({ assetsReady }: { assetsReady: boolean }) {
   const { user, loading } = useAuth();
   // Keep the splash until fonts, artwork and the stored session are ready, so nothing flashes.
   if (!assetsReady || loading) return <FlowLoading />;
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+  // The bottom nav lives here, above the screens, so its active circle can glide between tabs.
+  return <View style={{ flex: 1 }}><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
     <Stack.Protected guard={!user}>
       <Stack.Screen name="login" options={{ gestureEnabled: false }} />
     </Stack.Protected>
@@ -59,6 +62,10 @@ function RootNavigator({ assetsReady }: { assetsReady: boolean }) {
       <Stack.Screen name="nearby" options={{ animation: "fade_from_bottom" }} />
       <Stack.Screen name="station/[id]" />
       <Stack.Screen name="favourites" />
+      <Stack.Screen name="help" options={{ animation: "fade" }} />
+      <Stack.Screen name="you" options={{ animation: "fade" }} />
+      <Stack.Screen name="settings" />
+      <Stack.Screen name="calendar" />
     </Stack.Protected>
-  </Stack>;
+  </Stack>{user && <BottomNav />}</View>;
 }

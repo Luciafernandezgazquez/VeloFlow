@@ -2,7 +2,8 @@ import { type ComponentProps, type ReactNode, useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CircleButton } from "@/components/ui/button";
-import { DOCK_SPACE } from "@/components/ui/dock";
+import { NAV_SPACE } from "@/components/ui/bottom-nav";
+import { TopNav } from "@/components/ui/top-nav";
 import { Txt } from "@/components/ui/text";
 import { colors, space } from "@/design/flow";
 
@@ -18,19 +19,22 @@ export function CityBikesCredit() {
   </Pressable>;
 }
 
-/** v2 screen: grey background, a top row of dotted circle buttons, scrollable content, room for the dock. */
-export function FlowFrame({ children, back, right, withDock = false, scrollProps }: {
+/** v2 screen: grey background, the top nav (or a back row of dotted circles), scrollable content,
+ *  and room for the bottom nav when the screen shows it. */
+export function FlowFrame({ children, nav = false, back, right, scrollProps }: {
   children: ReactNode;
+  /** Top nav (settings · velo · calendar) and room for the bottom nav. Screens without it use `back`. */
+  nav?: boolean;
   back?: () => void;
   right?: ReactNode;
-  withDock?: boolean;
   scrollProps?: Pick<ComponentProps<typeof ScrollView>, "ref" | "onScroll" | "scrollEventThrottle" | "refreshControl">;
 }) {
   return <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
     <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets {...scrollProps}
       contentContainerStyle={styles.scroll}>
-      <SafeAreaView edges={["bottom"]} style={[styles.page, withDock && { paddingBottom: DOCK_SPACE }]}>
-        {(back || right) && <View style={styles.topRow}>
+      <SafeAreaView edges={["bottom"]} style={[styles.page, nav && { paddingBottom: NAV_SPACE }]}>
+        {nav && <TopNav />}
+        {!nav && (back || right) && <View style={styles.topRow}>
           {back ? <CircleButton icon="back" label="Go back" onPress={back} /> : <View />}
           {right}
         </View>}
