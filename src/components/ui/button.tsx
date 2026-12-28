@@ -1,11 +1,14 @@
+import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { colors, radius } from "@/design/flow";
 import { Icon, type IconName } from "./icon";
 import { Txt } from "./text";
 
 // Figma v2 "Pill button": Dark = the one main action on a screen, Outline = secondary.
-export function Button({ label, onPress, variant = "dark", icon, busy = false, disabled = false, accessibilityHint }: {
+export function Button({ label, onPress, variant = "dark", icon, leading, busy = false, disabled = false, accessibilityHint }: {
   label: string; onPress: () => void; variant?: "dark" | "outline"; icon?: IconName; busy?: boolean; disabled?: boolean;
+  /** Custom element before the label, e.g. a brand logo, when a system icon won't do. */
+  leading?: ReactNode;
   accessibilityHint?: string;
 }) {
   const dark = variant === "dark";
@@ -15,6 +18,7 @@ export function Button({ label, onPress, variant = "dark", icon, busy = false, d
     style={({ pressed }) => [styles.button, dark ? styles.dark : styles.outline, pressed && styles.pressed,
       (disabled || busy) && styles.disabled]}>
     {busy ? <ActivityIndicator color={foreground} /> : <View style={styles.row}>
+      {leading}
       {icon && <Icon name={icon} size={18} color={foreground} />}
       <Txt variant="label" color={foreground}>{label}</Txt>
     </View>}

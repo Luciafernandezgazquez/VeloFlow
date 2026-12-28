@@ -13,15 +13,16 @@ type AuthValue = {
 
 const AuthContext = createContext<AuthValue | null>(null);
 
-/** Ways to log in. Anything else (anonymous sessions from older builds, unknown providers) counts as signed out. */
-const LOGIN_PROVIDERS = ["email", "google"];
+/** Ways to log in. Anything else (anonymous sessions, the removed email code) counts as signed out.
+ *  An email-code account gets back in by logging in with Google using the same email (Supabase links them). */
+const LOGIN_PROVIDERS = ["google"];
 
 function providersOf(user: User): string[] {
   return [user.app_metadata.provider, ...(user.app_metadata.providers ?? []), ...(user.identities ?? []).map(i => i.provider)]
     .filter((p): p is string => typeof p === "string");
 }
 
-/** Logged in = a real account with an email that signed in with Google or the email code. */
+/** Logged in = a real account with an email that signed in with Google. */
 export function accountUser(user: User | null | undefined): User | null {
   if (!user || user.is_anonymous || !user.email) return null;
   return providersOf(user).some(p => LOGIN_PROVIDERS.includes(p)) ? user : null;
