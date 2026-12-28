@@ -20,6 +20,15 @@ const ACTIVE_ICON = 24;
 /** Space to leave at the bottom of scroll content so the bar never covers it. */
 export const NAV_SPACE = 96;
 
+/** Distance from the screen's bottom edge to the bar (it sits a little into the home-indicator area). */
+const barBottom = (insetBottom: number) => Math.max(insetBottom - 14, 12);
+
+/** Exact height the bottom nav takes from the bottom of the screen, including the active circle
+ *  that rises above the bar. Fixed-height screens (Home) pad by this so nothing ends up under it. */
+export function navReservedHeight(insetBottom: number) {
+  return barBottom(insetBottom) + BAR_HEIGHT + RING - CIRCLE_TOP;
+}
+
 /** Screens that show the bottom nav. Station detail, origin and login don't. */
 const NAV_ROUTES = ["/", "/nearby", "/favourites", "/help", "/you", "/settings", "/calendar"];
 
@@ -70,7 +79,7 @@ export function BottomNav() {
 
   if (!NAV_ROUTES.includes(pathname)) return null;
 
-  return <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom - 14, 12) }]}>
+  return <View pointerEvents="box-none" style={[styles.wrap, { bottom: barBottom(insets.bottom) }]}>
     <View style={styles.bar} accessibilityRole="tablist">
       <View style={styles.slots}>
         <Animated.View pointerEvents="none" style={[styles.ring, ringStyle]}>
