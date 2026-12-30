@@ -17,6 +17,7 @@ export const colors = {
   card: "#F7F7F5", // v2/card — neutral cards, dock, buttons
   greyText: "#74746F", // v2/grey-text — second line of headlines, captions (4.2:1 on bg)
   line: "#C9C9C4",
+  dayPast: "#D6D6D2", // calendar: a past day without rides
   coral: "#C7615B", // brand/terracotta — bike mode
   coralDeep: "#A8463F", // brand/terracotta-deep — small terracotta text
   mint: "#BED7D2", // brand/mint — spot mode

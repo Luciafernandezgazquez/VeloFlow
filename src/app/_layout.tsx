@@ -66,7 +66,6 @@ function RootNavigator({ assetsReady }: { assetsReady: boolean }) {
       <Stack.Screen name="station/[id]" options={{ animationMatchesGesture: true }} />
       <Stack.Screen name="origin" options={{ animationMatchesGesture: true }} />
       <Stack.Screen name="settings" />
-      <Stack.Screen name="calendar" />
       {/* End-ride sheet: the one screen that slides (native sheet, swipe down to close). */}
       <Stack.Screen name="ride/end" options={{
         presentation: "formSheet", animation: "default", sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true,

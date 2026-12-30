@@ -26,12 +26,13 @@ export function Button({ label, onPress, variant = "dark", icon, leading, busy =
 }
 
 // Figma v2 "Circle button": dotted outline, for everything that isn't the main action.
-export function CircleButton({ icon, label, onPress, size = 52, color = colors.ink, filled = false }: {
-  icon: IconName; label: string; onPress: () => void; size?: number; color?: string; filled?: boolean;
+export function CircleButton({ icon, label, onPress, size = 52, color = colors.ink, filled = false, disabled = false }: {
+  icon: IconName; label: string; onPress: () => void; size?: number; color?: string; filled?: boolean; disabled?: boolean;
 }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6}
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }}
+    disabled={disabled} onPress={onPress} hitSlop={6}
     style={({ pressed }) => [styles.circle, { width: size, height: size, borderRadius: size / 2 },
-      filled && styles.circleFilled, pressed && styles.pressed]}>
+      filled && styles.circleFilled, pressed && styles.pressed, disabled && styles.faded]}>
     <Icon name={icon} size={Math.round(size * 0.42)} color={color} />
   </Pressable>;
 }
@@ -43,6 +44,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   pressed: { transform: [{ scale: 0.96 }], opacity: 0.9 },
   disabled: { opacity: 0.5 },
+  faded: { opacity: 0.3 },
   circle: {
     alignItems: "center", justifyContent: "center", backgroundColor: colors.card,
     borderWidth: 1.5, borderStyle: "dashed", borderColor: "rgba(38,38,38,0.35)",

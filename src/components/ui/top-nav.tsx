@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { router, usePathname } from "expo-router";
+import { type Href, router, usePathname } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import { colors } from "@/design/flow";
 import { NavIcon } from "./nav-icon";
@@ -8,16 +8,33 @@ type Panel = "settings" | "calendar";
 
 const CIRCLE = 52;
 
+// Where each panel was opened from, so closing it returns there.
+let calendarFrom: string | null = null;
+let settingsFrom: string | null = null;
+
 // Figma "navigation" · Top nav: settings · velo wordmark · calendar. The open one turns solid ink.
 export function TopNav() {
   const pathname = usePathname();
   const open: Panel | null = pathname === "/settings" ? "settings" : pathname === "/calendar" ? "calendar" : null;
 
   function toggle(panel: Panel) {
-    if (open === panel) { if (router.canGoBack()) router.back(); else router.replace("/"); return; }
-    // Switching between the two panels swaps them instead of stacking.
-    if (open) router.replace(`/${panel}`);
-    else router.push(`/${panel}`);
+    if (panel === "settings") {
+      // Settings opens over everything; closing it goes back to what was under it.
+      if (open === "settings") { if (router.canGoBack()) router.back(); else router.replace("/"); return; }
+      settingsFrom = pathname;
+      router.push("/settings");
+      return;
+    }
+    // The calendar is a hidden tab: open it as a tab, and closing it returns to the tab you came from.
+    if (open === "calendar") { router.navigate((calendarFrom ?? "/") as Href); return; }
+    if (open === "settings") {
+      router.back();
+      if (settingsFrom === "/calendar") return; // the calendar was already under settings
+      calendarFrom = settingsFrom;
+    } else {
+      calendarFrom = pathname;
+    }
+    router.navigate("/calendar");
   }
 
   return <View style={styles.row}>

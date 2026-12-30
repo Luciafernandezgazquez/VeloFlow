@@ -2,16 +2,14 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { FlowFrame } from "@/components/flow/frame";
 import { Headline, Txt } from "@/components/ui/text";
 import { colors, radius } from "@/design/flow";
-import { PLANS, RIDE_TARIFF, type VeloPlan } from "@/services/pricing";
+import { formatEuro, PLANS, RIDE_TARIFF, type VeloPlan } from "@/services/pricing";
 import { useRides } from "@/state/rides";
-
-const euro = (cents: number) => `€${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 
 // Navigation · Settings (top nav, gear). Your Velo plan, used to estimate what each ride costs.
 export default function Settings() {
   const { plan, setPlan } = useRides();
   const options: { id: VeloPlan | null; label: string; detail: string }[] = [
-    ...PLANS.map(p => ({ id: p.id, label: p.label, detail: `${euro(p.priceCents)} · ${p.validity}` })),
+    ...PLANS.map(p => ({ id: p.id, label: p.label, detail: `${formatEuro(p.priceCents)} · ${p.validity}` })),
     { id: null, label: "not set", detail: "ride costs show as –" },
   ];
 

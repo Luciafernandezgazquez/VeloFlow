@@ -41,8 +41,13 @@ export function estimateCostCents(plan: VeloPlan | null, startedAt: Date, endedA
   return cents;
 }
 
+/** "€0", "€0.50", "€6.50". */
+export function formatEuro(cents: number): string {
+  return `€${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
+}
+
 /** "€0.50 estimated", or "–" when unknown. */
 export function formatCost(cents: number | null): string {
   if (cents === null) return "–";
-  return `€${(cents / 100).toFixed(2)} estimated`;
+  return `${formatEuro(cents)} estimated`;
 }

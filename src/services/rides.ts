@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { brusselsDay, dayKey } from "./time";
 
 // Rides are recorded in the app (CityBikes has no user trips). Table + RLS: supabase/rides.sql.
 // A ride lives on the device while it's active, and is written to Supabase as one complete row when it ends.
@@ -56,15 +57,17 @@ export async function endRide(userId: string, ride: FinishedRide): Promise<void>
   if (error) throw error;
 }
 
-/** The user's rides that started in a month (month 1–12, device time zone), oldest first. */
+/** The user's rides that started in a month (month 1–12) in Antwerp time, oldest first. */
 export async function listRidesForMonth(userId: string, year: number, month: number): Promise<Ride[]> {
   if (!supabase) return [];
-  const from = new Date(year, month - 1, 1);
-  const to = new Date(year, month, 1);
+  // Fetch a day either side, then keep the rides whose Antwerp day is in this month.
+  const from = new Date(Date.UTC(year, month - 1, 1) - 86_400_000);
+  const to = new Date(Date.UTC(year, month, 1) + 86_400_000);
   const { data, error } = await supabase.from("rides").select("*").eq("user_id", userId)
     .gte("started_at", from.toISOString()).lt("started_at", to.toISOString()).order("started_at");
   if (error) throw error;
-  return ((data ?? []) as RideRow[]).map(row => ({
+  const prefix = dayKey(year, month, 1).slice(0, 7);
+  return ((data ?? []) as RideRow[]).filter(row => brusselsDay(new Date(row.started_at)).startsWith(prefix)).map(row => ({
     id: row.id,
     startStationId: row.start_station_id,
     startStationName: row.start_station_name,

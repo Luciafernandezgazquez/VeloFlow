@@ -40,6 +40,9 @@ export function navReservedHeight(insetBottom: number, riding = false) {
 
 const timing = { duration: motion.duration, easing: motion.easing, reduceMotion: ReduceMotion.System };
 
+/** The four slots of the bar. Other tabs (calendar) are opened from the top nav and have no slot. */
+const SLOTS = ["favourites", "(home)", "help", "you"];
+
 type Tab = { icon: NavIconName; label: string; caption: string; hint?: string };
 
 /** The tab bar of src/app/(tabs). Always four slots: favourites · home (or bikes/docks on Nearby) · help · you. */
@@ -69,6 +72,7 @@ export function BottomNav({ state, emitter, navigateToTab }: BottomTabBarProps) 
     <View style={styles.bar} accessibilityRole="tablist">
       <View style={styles.slots}>
         {state.routes.map((route, i) => {
+          if (!SLOTS.includes(route.name)) return null;
           const focused = state.index === i;
           const tab = tabFor(route.name);
           const press = () => {

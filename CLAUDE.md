@@ -13,7 +13,7 @@
 - Navigation (Figma "navigation · home nav & top nav"):
   - **Bottom nav** (`components/ui/bottom-nav.tsx`, the `tabBar` of `(tabs)/_layout.tsx`): ink pill bar, always four slots: favourites · home · help · you. Inactive icons white, no labels. The active tab rises onto a circle above the bar (always `bg` with an ink icon, on every tab) with a small white label; only the active tab has a label. On a tab change the old circle sinks while the new one rises (220 ms).
   - The second slot is the house everywhere except Nearby, where it is the bike or the P (it never disappears); tapping it there switches bikes ↔ docks, and only colours and numbers crossfade. Tapping any other open tab does nothing. Tabs keep their screen and scroll position.
-  - Shown on the four tabs (Home and Nearby included). Station detail, origin, settings, calendar and login open over the tabs without the bar. Leave `useNavSpace()` (NAV_SPACE, plus the ride banner while riding) under scroll content.
+  - Shown on the four tabs (Home and Nearby included). The calendar is a hidden tab (bar visible, no active slot). Station detail, origin, settings and login open over the tabs without the bar. Tabs use `backBehavior="initialRoute"` (Android back → Home). Leave `useNavSpace()` (NAV_SPACE, plus the ride banner while riding) under scroll content.
   - **Top nav** (`components/ui/top-nav.tsx`, via `FlowFrame nav`): settings gear (dotted circle) · `velo` wordmark · calendar (dotted circle). The open panel's circle turns solid ink with a white icon; tapping it again closes it.
   - Nav icons are the filled SVGs in `assets/nav/` (ink + `-white` versions) via `NavIcon`. Don't use SF/Material symbols for them.
   - Change starting point: tap the "from … · updated …" caption on Nearby.
@@ -36,12 +36,14 @@
       nearby             map + ranked list
     help                 how it works
     you                  account + log out
+    calendar             hidden tab (see below)
   station/[id]           over the tabs, swipe back
   origin                 location / preset, over the tabs; picking one goes back (Home then continues to Nearby)
   ride/end               end-ride sheet (native formSheet, the one screen that slides): 5 nearest stations with free docks
   settings               your Velo plan (for cost estimates), opened from the top nav
-  calendar               placeholder, opened from the top nav
+  (tabs)/calendar        hidden tab, opened from the top nav: ride days per month (Europe/Brussels days)
   ```
 - State: `src/state/` — `auth` (Supabase session checked with `getUser` at startup, `user`, `loading`, `signOut`; logged in = non-anonymous user with an email who signed in with Google; logs `[auth] …` in dev), `stations` (shared fetch, 60 s freshness, no polling), `session` (mode + origin, not persisted), `favourites` (per user in Supabase + device copy; merged on login, cleared on logout), `rides` (active ride + unsaved rides on the device per user, retried when the app opens; the Velo plan, device only).
 - Data: `src/services/` — parse and rank stations here, not in screens. `auth.ts` runs Google login (`signInWithGoogle`, `prompt: "select_account"`, redirect from `makeRedirectUri({ path: "login" })`) and turns Supabase errors into plain words; `supabase.ts` holds the client and favourites queries. `rides.ts`: rides are recorded in-app (CityBikes has no trips) — start is local, end writes one complete row (`upsert` on `user_id, started_at`, so retries never duplicate), plus month list and delete; table + RLS in `supabase/rides.sql`. `pricing.ts`: Velo tariff as data, **verify on velo-antwerpen.be before release**; costs are always shown as "estimated", "–" when no plan is set.
+- Calendar: big number = selected day (today by default), month line follows the viewed month, can't go past this month. Circles: ink = ridden, terracotta = today (solid if ridden), `dayPast` = past without rides, `line` outline = future. Day panel fades in (220 ms) with `RideCard`s (accents, stacked); rides still waiting to upload show with "not synced yet". No mascot.
 - Rides: "start ride from here" on station detail in bikes mode; while riding, an ink banner (station · live timer · "end ride") sits above the bottom nav on every tab.

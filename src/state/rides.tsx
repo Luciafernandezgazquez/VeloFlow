@@ -23,6 +23,10 @@ type RidesValue = {
   cancel: () => void;
   plan: VeloPlan | null;
   setPlan: (plan: VeloPlan | null) => void;
+  /** This user's finished rides that haven't reached Supabase yet. */
+  unsynced: FinishedRide[];
+  /** Deletes an unsynced ride from the phone (it was never uploaded). */
+  discardUnsynced: (startedAt: string) => void;
 };
 
 const RidesContext = createContext<RidesValue | null>(null);
@@ -44,6 +48,13 @@ export function RidesProvider({ children }: { children: ReactNode }) {
   const [stored, setStored] = useState<Stored | null>(null);
   const [plan, setPlanState] = useState<VeloPlan | null>(null);
   const pending = useRef<Pending>({});
+  // Mirror of `pending` for rendering (the calendar shows rides that are still waiting to upload).
+  const [pendingView, setPendingView] = useState<Pending>({});
+  const savePending = useCallback(async (next: Pending) => {
+    pending.current = next;
+    setPendingView(next);
+    await writeJson(PENDING_KEY, Object.keys(next).length ? next : null);
+  }, []);
   const flushing = useRef(false);
 
   useEffect(() => {
@@ -53,6 +64,7 @@ export function RidesProvider({ children }: { children: ReactNode }) {
       ]);
       setStored(active);
       pending.current = queue ?? {};
+      setPendingView(queue ?? {});
       setPlanState(savedPlan);
       setLoaded(true);
     })();
@@ -68,15 +80,17 @@ export function RidesProvider({ children }: { children: ReactNode }) {
       for (const ride of queue) {
         try { await endRide(id, ride); } catch { left.push(ride); }
       }
+      // Rides added or discarded during the upload are kept as they are now.
       const next = { ...pending.current };
-      if (left.length) next[id] = left; else delete next[id];
-      pending.current = next;
-      await writeJson(PENDING_KEY, Object.keys(next).length ? next : null);
+      const current = next[id] ?? [];
+      const remaining = current.filter(r => !queue.includes(r) || left.includes(r));
+      if (remaining.length) next[id] = remaining; else delete next[id];
+      await savePending(next);
       if (__DEV__ && queue.length) console.log(`[rides] retried ${queue.length}, ${left.length} still waiting`);
     } finally {
       flushing.current = false;
     }
-  }, []);
+  }, [savePending]);
 
   // App opened or someone logged in: retry their unsaved rides.
   useEffect(() => { if (loaded && userId) void flush(userId); }, [loaded, userId, flush]);
@@ -106,20 +120,29 @@ export function RidesProvider({ children }: { children: ReactNode }) {
       costCents: estimateCostCents(plan, new Date(active.startedAt), endedAt),
     };
     // Queue first, so the ride survives even if the app closes during the upload.
-    pending.current = { ...pending.current, [userId]: [...(pending.current[userId] ?? []), ride] };
-    await writeJson(PENDING_KEY, pending.current);
+    await savePending({ ...pending.current, [userId]: [...(pending.current[userId] ?? []), ride] });
     cancel();
     await flush(userId);
     return (pending.current[userId] ?? []).some(r => r.startedAt === ride.startedAt) ? "queued" as const : "saved" as const;
-  }, [userId, active, plan, cancel, flush]);
+  }, [userId, active, plan, cancel, flush, savePending]);
+
+  const discardUnsynced = useCallback((startedAt: string) => {
+    if (!userId) return;
+    const left = (pending.current[userId] ?? []).filter(r => r.startedAt !== startedAt);
+    const next = { ...pending.current };
+    if (left.length) next[userId] = left; else delete next[userId];
+    void savePending(next);
+  }, [userId, savePending]);
+
+  const unsynced = useMemo(() => (userId ? pendingView[userId] : undefined) ?? [], [userId, pendingView]);
 
   const setPlan = useCallback((next: VeloPlan | null) => {
     setPlanState(next);
     void writeJson(PLAN_KEY, next);
   }, []);
 
-  const value = useMemo(() => ({ active, start, finish, cancel, plan, setPlan }),
-    [active, start, finish, cancel, plan, setPlan]);
+  const value = useMemo(() => ({ active, start, finish, cancel, plan, setPlan, unsynced, discardUnsynced }),
+    [active, start, finish, cancel, plan, setPlan, unsynced, discardUnsynced]);
   return <RidesContext.Provider value={value}>{children}</RidesContext.Provider>;
 }
 
