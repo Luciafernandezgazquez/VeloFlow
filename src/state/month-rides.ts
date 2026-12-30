@@ -27,7 +27,8 @@ export function useMonthRides(year: number, month: number) {
       if (id !== request.current) return; // an older month answered late
       setSaved({ key: monthKey, rides: rides.map(r => ({ ...r, synced: true, day: brusselsDay(new Date(r.startedAt)) })) });
       setFailed(false);
-    } catch {
+    } catch (error) {
+      console.error(`[rides] couldn't load ${monthKey}:`, error);
       if (id === request.current) setFailed(true);
     } finally {
       if (id === request.current) setLoading(false);
@@ -60,7 +61,12 @@ export function useMonthRides(year: number, month: number) {
 
   const remove = useCallback(async (ride: CalendarRide) => {
     if (!ride.id) { discardUnsynced(ride.startedAt); return; }
-    await deleteRide(ride.id);
+    try {
+      await deleteRide(ride.id);
+    } catch (error) {
+      console.error("[rides] couldn't delete ride:", error);
+      throw error;
+    }
     await load();
   }, [discardUnsynced, load]);
 

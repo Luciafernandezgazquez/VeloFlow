@@ -1,205 +1,234 @@
-import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from "react-native";
+import { type ReactNode, useEffect, useState } from "react";
+import { ActivityIndicator, type LayoutChangeEvent, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
-import { FlowFrame } from "@/components/flow/frame";
-import { RIDE_COLORS, RideCard, rideMinutes } from "@/components/rides/ride-card";
-import { Button, CircleButton } from "@/components/ui/button";
-import { Headline, Txt } from "@/components/ui/text";
-import { colors, motion, radius } from "@/design/flow";
-import { formatEuro } from "@/services/pricing";
-import {
-  brusselsDay, dayKey, daysInMonth, formatMinutes, MONTHS, parseDay, weekdayIndex, WEEKDAYS,
-} from "@/services/time";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { calendarLayout, GRID_GAP, MONTH_PULL, usedHeight } from "@/components/calendar/layout";
+import { rideMinutes } from "@/components/rides/ride-card";
+import { navReservedHeight } from "@/components/ui/bottom-nav";
+import { Txt } from "@/components/ui/text";
+import { TopNav } from "@/components/ui/top-nav";
+import { colors, fonts, motion } from "@/design/flow";
+import { brusselsDay, dayKey, daysInMonth, MONTHS, parseDay, weekdayIndex, WEEKDAYS } from "@/services/time";
 import { type CalendarRide, useMonthRides } from "@/state/month-rides";
+import { useRides } from "@/state/rides";
 
-const GAP = 8;
-const LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
+// Figma "TRACK CALENDAR" (node 86-941). Fixed layout, never scrolls, never clips:
+// date of the selected day · month stats · weekday letters · month grid · legend.
+// Sizes come from components/calendar/layout.ts. Never give a Text a lineHeight below its fontSize.
+const NAV_GAP = 12;
+const SMALL_SCALE = 1.2; // maxFontSizeMultiplier for small texts (layout.ts budgets for it)
+const ERROR_HEIGHT = 24;
+const LETTERS = ["m", "t", "w", "t", "f", "s", "s"];
 const fade = FadeIn.duration(motion.duration).easing(motion.easing).reduceMotion(ReduceMotion.System);
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** Total time and estimated cost of some rides. Cost is "–" when none of them has a known cost. */
-function totals(rides: CalendarRide[]) {
-  const minutes = rides.reduce((sum, r) => sum + rideMinutes(r), 0);
-  const known = rides.filter(r => r.costCents !== null);
-  const cost = known.length ? formatEuro(known.reduce((sum, r) => sum + (r.costCents ?? 0), 0)) : "–";
-  return { time: formatMinutes(minutes), cost };
+/** "4h 52m", "19m", "0 min" under a minute. */
+function shortDuration(minutes: number): string {
+  const m = Math.floor(minutes);
+  if (m < 1) return "0 min";
+  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
 }
 
-// Navigation · Calendar (top nav): the days you rode, per month, in Antwerp time.
+/** Month totals for the stat pills. Spent adds up the known estimates; "€0.00" when there are none. */
+function monthStats(rides: CalendarRide[]) {
+  const cents = rides.reduce((sum, r) => sum + (r.costCents ?? 0), 0);
+  return {
+    rides: rides.length,
+    time: shortDuration(rides.reduce((sum, r) => sum + rideMinutes(r), 0)),
+    spent: `€${(cents / 100).toFixed(2)}`,
+  };
+}
+
+// Navigation · Calendar (top nav): the days you rode this month, in Antwerp time.
 export default function Calendar() {
+  const { width: screenWidth, fontScale } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const riding = !!useRides().active;
   const today = brusselsDay(new Date());
   const now = parseDay(today);
-  const [view, setView] = useState({ year: now.year, month: now.month });
   const [selected, setSelected] = useState<string | null>(null);
   // The big date fades only when it changes, not when the screen first appears.
   const [changed, setChanged] = useState(false);
-  const [gridWidth, setGridWidth] = useState(0);
-  const { byDay, loaded, loading, failed, retry, remove } = useMonthRides(view.year, view.month);
+  const [room, setRoom] = useState({ width: 0, height: 0 });
+  const { byDay, loaded, loading, failed, retry } = useMonthRides(now.year, now.month);
 
   const shown = parseDay(selected ?? today);
-  const isCurrentMonth = view.year === now.year && view.month === now.month;
-  const size = gridWidth ? Math.floor((gridWidth - GAP * 6) / 7) : 0;
+  const shownWeekday = WEEKDAYS[weekdayIndex(shown.year, shown.month, shown.day)];
 
-  function changeMonth(step: number) {
-    const index = view.year * 12 + (view.month - 1) + step;
-    setView({ year: Math.floor(index / 12), month: (index % 12) + 1 });
-    if (selected) { setSelected(null); setChanged(true); }
-  }
-
-  function select(key: string) {
-    if (key === selected) return;
-    setSelected(key);
-    setChanged(true);
-  }
-
-  function confirmDelete(ride: CalendarRide) {
-    Alert.alert("Delete this ride?", `${ride.startStationName} → ${ride.endStationName}. This can’t be undone.`, [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete", style: "destructive",
-        onPress: () => void remove(ride).catch(() => Alert.alert("Couldn’t delete the ride", "Check your connection and try again.")),
-      },
-    ]);
-  }
-
-  // Month grid: blanks before the 1st (Monday first), then the days.
-  const lead = weekdayIndex(view.year, view.month, 1);
-  const count = daysInMonth(view.year, view.month);
+  const lead = weekdayIndex(now.year, now.month, 1); // Monday first
+  const count = daysInMonth(now.year, now.month);
+  const weeks = Math.ceil((lead + count) / 7);
   const cells: (string | null)[] = [
     ...Array.from({ length: lead }, () => null),
-    ...Array.from({ length: count }, (_, i) => dayKey(view.year, view.month, i + 1)),
+    ...Array.from({ length: count }, (_, i) => dayKey(now.year, now.month, i + 1)),
   ];
 
-  const monthRides = [...byDay.values()].flat();
-  const month = totals(monthRides);
-  const dayRides = selected ? byDay.get(selected) ?? [] : [];
-  const day = totals(dayRides);
+  const showRefreshError = failed && loaded;
+  const extraHeight = showRefreshError ? ERROR_HEIGHT : 0;
+  const l = room.height > 0
+    ? calendarLayout({ height: room.height, width: room.width, screenWidth, weeks, fontScale, extraHeight })
+    : null;
 
-  return <FlowFrame nav>
-    <View style={styles.body}>
-      <View style={styles.header}>
-        <Animated.View key={selected ?? today} entering={changed ? fade : undefined} style={styles.date}
-          accessible accessibilityLabel={`${capital(WEEKDAYS[weekdayIndex(shown.year, shown.month, shown.day)])} ` +
-            `${capital(MONTHS[shown.month - 1])} ${shown.day}${selected ? "" : ", today"}`}>
-          <Txt variant="numberXL" style={styles.bigNumber}>{String(shown.day)}</Txt>
-          <Txt variant="headline" color={colors.greyText} style={styles.weekday}>
-            {WEEKDAYS[weekdayIndex(shown.year, shown.month, shown.day)]}</Txt>
-        </Animated.View>
-        <View style={styles.monthRow}>
-          <View style={styles.monthName} accessible accessibilityRole="header"
-            accessibilityLabel={`${capital(MONTHS[view.month - 1])} ${view.year}`}>
-            <Txt variant="headline">{MONTHS[view.month - 1]}</Txt>
-            <Txt variant="headline" color={colors.greyText}> {view.year}</Txt>
-          </View>
-          <CircleButton icon="back" label="Previous month" size={40} onPress={() => changeMonth(-1)} />
-          <CircleButton icon="chevron" label="Next month" size={40} disabled={isCurrentMonth} onPress={() => changeMonth(1)} />
-        </View>
-      </View>
+  useEffect(() => {
+    if (__DEV__ && l) {
+      console.log(`[calendar] room ${Math.round(room.height)} · used ${usedHeight(l, weeks, extraHeight)} · ` +
+        `number ${l.number} · text ${l.text} · gap ${l.gap} · circle ${l.circle} (${weeks} weeks)`);
+    }
+  }, [l?.number, l?.circle, l?.gap, room.height, weeks, extraHeight]); // eslint-disable-line react-hooks/exhaustive-deps
 
-      {failed && loaded && <View style={styles.banner} accessibilityRole="alert">
-        <Txt variant="caption" color={colors.white} style={styles.bannerText}>Couldn’t refresh. Showing earlier data.</Txt>
-        <Pressable accessibilityRole="button" onPress={() => void retry()} hitSlop={8}>
-          <Txt variant="label" color={colors.white}>Retry</Txt>
-        </Pressable>
-      </View>}
+  const stats = monthStats([...byDay.values()].flat());
 
-      <View onLayout={e => setGridWidth(e.nativeEvent.layout.width)}>
-        <View style={styles.week} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-          {LETTERS.map((letter, i) => <Txt key={i} variant="label" style={[styles.letter, { width: size }]}
-            color={isCurrentMonth && i === weekdayIndex(now.year, now.month, now.day) ? colors.coral : colors.greyText}>
-            {letter}</Txt>)}
-        </View>
-        {size > 0 && <View style={styles.grid}>
-          {cells.map((key, i) => key === null
-            ? <View key={`blank-${i}`} style={{ width: size, height: size }} />
-            : <DayCircle key={key} dayKey={key} size={size} rides={byDay.get(key)?.length ?? 0}
-              isToday={key === today} future={key > today} selected={key === selected} onPress={() => select(key)} />)}
-        </View>}
-      </View>
+  function open(key: string) {
+    if (key !== selected) { setSelected(key); setChanged(true); }
+    // The day screen comes next; for now, show which day was tapped.
+    console.log(`[calendar] open day ${key}`);
+  }
 
-      <View style={styles.summary}>
-        {!loaded && loading ? <ActivityIndicator color={colors.ink} accessibilityLabel="Loading rides" />
-          : <Txt variant="label">
-            {plural(byDay.size, "ride day", "ride days")} · {month.time} · {month.cost}</Txt>}
-      </View>
+  const smallLine = (size: number) => ({ fontSize: size, lineHeight: Math.round(size * 1.3) });
 
-      {failed && !loaded && <View style={styles.error} accessibilityRole="alert">
-        <Headline lines={["couldn’t load", "your rides"]} size={28} />
-        <Txt color={colors.greyText}>Check your connection and try again.</Txt>
-        <Button icon="refresh" label="try again" busy={loading} onPress={() => void retry()} />
-      </View>}
-
-      {selected && <Animated.View key={selected} entering={fade} style={styles.panel}>
-        <Headline size={30} lines={[
-          `${WEEKDAYS[weekdayIndex(shown.year, shown.month, shown.day)]} ${shown.day}`,
-          plural(dayRides.length, "ride", "rides"),
-        ]} />
-        {dayRides.length === 0 ? <Txt color={colors.greyText}>no rides this day</Txt> : <>
-          <View style={styles.facts}>
-            <View style={styles.fact}>
-              <Txt variant="card">{day.time}</Txt>
-              <Txt variant="caption" color={colors.greyText}>time riding</Txt>
+  return <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
+    <View style={[styles.page, { paddingBottom: navReservedHeight(insets.bottom, riding) + NAV_GAP }]}>
+      <TopNav />
+      <View style={styles.room}
+        onLayout={(e: LayoutChangeEvent) => setRoom({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
+        {l && <>
+          {/* Date of the selected day (today by default). */}
+          <Animated.View key={selected ?? today} entering={changed ? fade : undefined} style={styles.date}
+            accessible accessibilityRole="header"
+            accessibilityLabel={`${capital(shownWeekday)} ${capital(MONTHS[shown.month - 1])} ${shown.day}, ${shown.year}` +
+              `${selected && selected !== today ? "" : ", today"}`}>
+            <Txt maxFontSizeMultiplier={1} style={[styles.dayNumber,
+              { fontSize: l.number, lineHeight: l.numberLine, letterSpacing: -Math.round(l.number * 0.04) }]}>
+              {String(shown.day)}</Txt>
+            <View style={[styles.dateRow, { marginTop: MONTH_PULL }]}>
+              <View>
+                <Txt maxFontSizeMultiplier={1} style={[styles.month, { fontSize: l.text, lineHeight: l.textLine }]}>
+                  {MONTHS[shown.month - 1]}</Txt>
+                <Txt maxFontSizeMultiplier={1} color={colors.greyText}
+                  style={[styles.year, { fontSize: l.text, lineHeight: l.textLine }]}>{String(shown.year)}</Txt>
+              </View>
+              <Txt maxFontSizeMultiplier={1} color={colors.greyText}
+                style={[styles.year, { fontSize: l.text, lineHeight: l.textLine }]}>{shownWeekday}</Txt>
             </View>
-            <View style={styles.fact}>
-              <Txt variant="card">{day.cost}</Txt>
-              <Txt variant="caption" color={colors.greyText}>spent, estimated</Txt>
-            </View>
+          </Animated.View>
+
+          {/* This month's totals. */}
+          <View style={[styles.stats, { marginTop: l.gap, height: l.statsHeight }]}>
+            {!loaded && loading ? <ActivityIndicator color={colors.ink} accessibilityLabel="Loading rides" />
+              : failed && !loaded ? <ErrorLine message="Couldn’t load your rides." onRetry={() => void retry()} />
+              : <>
+                <StatPill value={String(stats.rides)} label={stats.rides === 1 ? "ride" : "rides"} fill={colors.ink} text={colors.bg} />
+                <StatPill value={stats.time} label="riding" fill={colors.yellow} text={colors.ink} />
+                <StatPill value={stats.spent} label="spent" fill={colors.mint} text={colors.ink}
+                  spoken={`${stats.spent} spent, estimated`} />
+              </>}
           </View>
-          <View>
-            {dayRides.map((ride, i) => <RideCard key={ride.startedAt} ride={ride}
-              color={RIDE_COLORS[i % RIDE_COLORS.length]} first={i === 0} last={i === dayRides.length - 1}
-              onDelete={() => confirmDelete(ride)} />)}
+
+          {/* Weekday letters, Monday first; today's in coral. */}
+          <View style={[styles.week, { marginTop: l.gap, gap: GRID_GAP, height: l.lettersHeight }]}
+            importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+            {LETTERS.map((letter, i) => <Txt key={i} maxFontSizeMultiplier={SMALL_SCALE}
+              style={[styles.letter, { width: l.circle }]}
+              color={i === weekdayIndex(now.year, now.month, now.day) ? colors.coral : colors.greyText}>{letter}</Txt>)}
           </View>
+
+          {/* Month grid. */}
+          <View style={[styles.days, { width: l.circle * 7 + GRID_GAP * 6, gap: GRID_GAP }]}>
+            {cells.map((key, i) => key === null
+              ? <View key={`blank-${i}`} style={{ width: l.circle, height: l.circle }} />
+              : <DayCircle key={key} dayKey={key} size={l.circle} font={l.dayFont} line={l.dayLine}
+                rides={byDay.get(key)?.length ?? 0} isToday={key === today} future={key > today} onPress={() => open(key)} />)}
+          </View>
+
+          {/* Legend */}
+          <View style={[styles.legend, { marginTop: l.gap, minHeight: l.legendHeight }]}
+            importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+            <LegendItem dot={<View style={[styles.dot, { backgroundColor: colors.ink }]} />} label="rode" />
+            <LegendItem dot={<View style={[styles.dot, { backgroundColor: colors.coral }]} />} label="today" />
+            <LegendItem dot={<View style={[styles.dot, styles.dotOutline]} />} label="no ride" />
+            <Txt maxFontSizeMultiplier={SMALL_SCALE} style={[styles.tap, smallLine(13)]}>tap a day</Txt>
+          </View>
+          {showRefreshError && <View style={{ height: ERROR_HEIGHT, justifyContent: "flex-end" }}>
+            <ErrorLine message="Couldn’t refresh, showing earlier data." onRetry={() => void retry()} />
+          </View>}
         </>}
-      </Animated.View>}
+      </View>
     </View>
-  </FlowFrame>;
+  </SafeAreaView>;
 }
 
-/** One day: ink = rode, terracotta = today, grey = past without rides, light outline = still to come. */
-function DayCircle({ dayKey: key, size, rides, isToday, future, selected, onPress }: {
-  dayKey: string; size: number; rides: number; isToday: boolean; future: boolean; selected: boolean; onPress: () => void;
+function ErrorLine({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return <View style={styles.errorLine} accessibilityRole="alert">
+    <Txt maxFontSizeMultiplier={SMALL_SCALE} style={styles.legendText} color={colors.coralDeep} numberOfLines={1}>{message}</Txt>
+    <Pressable accessibilityRole="button" accessibilityLabel="Try again" hitSlop={10} onPress={onRetry}>
+      <Txt maxFontSizeMultiplier={SMALL_SCALE} style={[styles.legendText, styles.link]}>try again</Txt>
+    </Pressable>
+  </View>;
+}
+
+function StatPill({ value, label, fill, text, spoken }: { value: string; label: string; fill: string; text: string; spoken?: string }) {
+  return <View style={[styles.pill, { backgroundColor: fill }]} accessible accessibilityLabel={spoken ?? `${value} ${label}`}>
+    <Txt style={styles.pillValue} color={text} numberOfLines={1} maxFontSizeMultiplier={SMALL_SCALE}>{value}</Txt>
+    <Txt style={styles.pillLabel} color={text} numberOfLines={1} maxFontSizeMultiplier={SMALL_SCALE}>{label}</Txt>
+  </View>;
+}
+
+function LegendItem({ dot, label }: { dot: ReactNode; label: string }) {
+  return <View style={styles.legendItem}>{dot}
+    <Txt maxFontSizeMultiplier={SMALL_SCALE} style={styles.legendText} color={colors.greyText}>{label}</Txt>
+  </View>;
+}
+
+/** ink = rode, coral = today, outline = past without rides, faint fill = still to come (not tappable). */
+function DayCircle({ dayKey: key, size, font, line, rides, isToday, future, onPress }: {
+  dayKey: string; size: number; font: number; line: number; rides: number; isToday: boolean; future: boolean; onPress: () => void;
 }) {
   const { month, day } = parseDay(key);
-  const fill = isToday ? (rides ? colors.coral : "transparent")
-    : rides ? colors.ink : future ? "transparent" : colors.dayPast;
-  const border = isToday ? colors.coral : future ? colors.line : fill;
-  const text = rides && !isToday ? colors.white : future ? colors.greyText : colors.ink;
+  const fill = isToday ? colors.coral : rides && !future ? colors.ink : "transparent";
+  const solid = fill !== "transparent";
   const label = `${capital(MONTHS[month - 1])} ${day}${isToday ? ", today" : ""}, ` +
     (future ? "still to come" : rides ? plural(rides, "ride", "rides") : "no rides");
 
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected, disabled: future }}
-    disabled={future} onPress={onPress}
-    style={({ pressed }) => [styles.ring, { width: size, height: size, borderRadius: size / 2 },
-      selected && styles.ringOn, pressed && styles.pressed]}>
-    <View style={[styles.circle, { backgroundColor: fill, borderColor: border, borderWidth: isToday && !rides ? 2 : 1 }]}>
-      <Txt variant="caption" color={text} maxFontSizeMultiplier={1.2}>{String(day)}</Txt>
-    </View>
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: future }}
+    accessibilityHint={future ? undefined : "Opens this day"} disabled={future} onPress={onPress} hitSlop={GRID_GAP / 2}
+    style={({ pressed }) => [styles.circle, { width: size, height: size, borderRadius: size / 2, backgroundColor: fill },
+      !solid && !future && styles.outline, pressed && styles.pressed]}>
+    {future && <View style={[StyleSheet.absoluteFill, styles.futureFill, { borderRadius: size / 2 }]} />}
+    {/* Fixed size: the number scales with the circle, not with Dynamic Type, so it always fits inside. */}
+    <Txt maxFontSizeMultiplier={1} style={[styles.dayLabel, { fontSize: font, lineHeight: line }]}
+      color={solid ? colors.bg : colors.greyText}>{String(day)}</Txt>
   </Pressable>;
 }
 
 const styles = StyleSheet.create({
-  body: { flexGrow: 1, gap: 18, paddingBottom: 8 },
-  header: { gap: 4, paddingHorizontal: 8 },
-  date: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
-  bigNumber: { fontSize: 128, lineHeight: 124 },
-  weekday: { paddingBottom: 12 },
-  monthRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  monthName: { flex: 1, flexDirection: "row", flexWrap: "wrap" },
-  banner: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: radius.small, backgroundColor: colors.ink },
-  bannerText: { flex: 1 },
-  week: { flexDirection: "row", gap: GAP, marginBottom: 8 },
-  letter: { textAlign: "center" },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: GAP },
-  // The ring shows on the selected day; the circle sits inside it.
-  ring: { padding: 3, borderWidth: 2, borderColor: "transparent" },
-  ringOn: { borderColor: colors.ink },
-  circle: { flex: 1, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  screen: { flex: 1, backgroundColor: colors.bg },
+  // Grid spans screen − 32; text rows add 8 more on each side (24 from the edge).
+  page: { flex: 1, width: "100%", maxWidth: 540, alignSelf: "center", paddingHorizontal: 16 },
+  room: { flex: 1 },
+  date: { paddingHorizontal: 8 },
+  dayNumber: { fontFamily: fonts.display, color: colors.ink },
+  dateRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
+  month: { fontFamily: fonts.display },
+  year: { fontFamily: fonts.number },
+  stats: { flexDirection: "row", gap: 8, paddingHorizontal: 8, alignItems: "center" },
+  pill: { flexDirection: "row", alignItems: "baseline", gap: 5, flexShrink: 1, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14 },
+  pillValue: { fontFamily: fonts.display, fontSize: 15, lineHeight: 18 },
+  pillLabel: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 17 },
+  week: { flexDirection: "row", justifyContent: "center", marginBottom: 8 },
+  letter: { fontFamily: fonts.bodyBold, fontSize: 12, lineHeight: 16, textAlign: "center" },
+  days: { flexDirection: "row", flexWrap: "wrap", alignSelf: "center" },
+  circle: { alignItems: "center", justifyContent: "center" },
+  outline: { borderWidth: 1.5, borderColor: colors.line },
+  futureFill: { backgroundColor: colors.line, opacity: 0.55 },
+  dayLabel: { fontFamily: fonts.bodyBold, textAlign: "center" },
   pressed: { opacity: 0.7 },
-  summary: { minHeight: 24, paddingHorizontal: 8, alignItems: "flex-start" },
-  error: { gap: 12, paddingHorizontal: 8 },
-  panel: { gap: 14 },
-  facts: { flexDirection: "row", gap: 12 },
-  fact: { flex: 1, gap: 4, padding: 18, borderRadius: radius.card, backgroundColor: colors.card },
+  legend: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 16, paddingHorizontal: 8 },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
+  legendText: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 17 },
+  tap: { fontFamily: fonts.bodySemiBold },
+  dot: { width: 12, height: 12, borderRadius: 6 },
+  dotOutline: { borderWidth: 1.5, borderColor: colors.line },
+  errorLine: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8 },
+  link: { textDecorationLine: "underline" },
 });

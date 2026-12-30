@@ -11,19 +11,44 @@ export const RIDE_COLORS = [colors.lilac, colors.yellow, colors.sand, colors.min
 export const rideMinutes = (ride: { startedAt: string; endedAt: string }) =>
   (new Date(ride.endedAt).getTime() - new Date(ride.startedAt).getTime()) / 60_000;
 
-/** One ride, as a stacked v2 card (like StationCard): route, times, estimated cost as the big number. */
-export function RideCard({ ride, color, first, last, onDelete }: {
-  ride: CalendarRide; color: string; first: boolean; last: boolean; onDelete: () => void;
+/** Overlap of the compact cards on the calendar (smaller than STACK_OVERLAP, they're short). */
+const COMPACT_OVERLAP = 14;
+/** Height one compact card adds to the stack, for working out how many fit. */
+export const COMPACT_RIDE_STEP = 66;
+
+/** One ride, as a stacked v2 card (like StationCard): route, times, estimated cost as the big number.
+ *  `compact`: one-line version for the calendar's day panel, where the screen never scrolls. */
+export function RideCard({ ride, color, first, last, onDelete, compact = false }: {
+  ride: CalendarRide; color: string; first: boolean; last: boolean; onDelete: () => void; compact?: boolean;
 }) {
   const times = `${brusselsClock(new Date(ride.startedAt))} – ${brusselsClock(new Date(ride.endedAt))}`;
   const duration = formatMinutes(rideMinutes(ride));
   const cost = ride.costCents === null ? "–" : formatEuro(ride.costCents);
+  const label = `${ride.startStationName} to ${ride.endStationName}, ${times}, ${duration}, ` +
+    `${ride.costCents === null ? "cost unknown" : `${cost} estimated`}${ride.synced ? "" : ", not synced yet"}`;
+  const del = <Pressable accessibilityRole="button" accessibilityLabel={`Delete ride from ${ride.startStationName}`}
+    hitSlop={10} onPress={onDelete} style={({ pressed }) => [styles.delete, pressed && styles.pressed]}>
+    <Txt variant="caption">delete</Txt>
+  </Pressable>;
+
+  if (compact) {
+    const overlap = !first && { marginTop: -COMPACT_OVERLAP, paddingTop: 10 + COMPACT_OVERLAP };
+    return <View style={[styles.compact, { backgroundColor: color }, !last && styles.compactStacked, overlap]}>
+      <View style={styles.name} accessible accessibilityLabel={label}>
+        <Txt variant="label" numberOfLines={1}>{ride.startStationName} → {ride.endStationName}</Txt>
+        <Txt variant="caption" style={styles.soft} numberOfLines={1}>
+          {times} · {duration}{ride.synced ? "" : " · not synced yet"}</Txt>
+      </View>
+      <View style={styles.centered}>{del}</View>
+      <Txt variant="number" style={styles.compactCost} adjustsFontSizeToFit numberOfLines={1}
+        importantForAccessibility="no">{cost}</Txt>
+    </View>;
+  }
+
   return <View accessible={false} style={[styles.card, { backgroundColor: color },
     !first && { marginTop: -STACK_OVERLAP, paddingTop: 18 + STACK_OVERLAP }, last && styles.last]}>
     <View style={styles.bottom}>
-      <View style={styles.name} accessible
-        accessibilityLabel={`${ride.startStationName} to ${ride.endStationName}, ${times}, ${duration}, ` +
-          `${ride.costCents === null ? "cost unknown" : `${cost} estimated`}${ride.synced ? "" : ", not synced yet"}`}>
+      <View style={styles.name} accessible accessibilityLabel={label}>
         <Txt variant="card" numberOfLines={2}>{ride.startStationName} → {ride.endStationName}</Txt>
         <Txt variant="caption" style={styles.soft}>{times} · {duration}</Txt>
         {!ride.synced && <Txt variant="caption">not synced yet</Txt>}
@@ -33,10 +58,7 @@ export function RideCard({ ride, color, first, last, onDelete }: {
         <Txt variant="caption" style={styles.soft}>estimated</Txt>
       </View>
     </View>
-    <Pressable accessibilityRole="button" accessibilityLabel={`Delete ride from ${ride.startStationName}`}
-      hitSlop={10} onPress={onDelete} style={({ pressed }) => [styles.delete, pressed && styles.pressed]}>
-      <Txt variant="caption">delete</Txt>
-    </Pressable>
+    {del}
   </View>;
 }
 
@@ -50,4 +72,8 @@ const styles = StyleSheet.create({
   soft: { opacity: 0.7 },
   delete: { alignSelf: "flex-start", paddingVertical: 4, borderBottomWidth: 1, borderColor: colors.ink },
   pressed: { opacity: 0.6 },
+  compact: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: radius.small, paddingVertical: 10, paddingHorizontal: 16 },
+  centered: { alignSelf: "center" },
+  compactStacked: { paddingBottom: 10 + COMPACT_OVERLAP },
+  compactCost: { fontSize: 30, lineHeight: 32, letterSpacing: -1, textAlign: "right", maxWidth: "35%" },
 });
