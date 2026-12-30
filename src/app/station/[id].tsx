@@ -13,6 +13,7 @@ import { bearingDegrees, distanceMetres, formatDistance, walkMinutes } from "@/s
 import { countFor, type Station } from "@/services/stations";
 import { isStale, timeAgo } from "@/services/time";
 import { useFavourites } from "@/state/favourites";
+import { useRides } from "@/state/rides";
 import { useSession } from "@/state/session";
 import { useStations } from "@/state/stations";
 
@@ -55,6 +56,7 @@ function StationView({ station, letter, favourite, onToggleFavourite }: {
 }) {
   const { mode, origin } = useSession();
   const [directionsFailed, setDirectionsFailed] = useState(false);
+  const rides = useRides();
   const theme = modes[mode];
   const count = countFor(station, mode);
   const other = otherMode(mode);
@@ -115,6 +117,12 @@ function StationView({ station, letter, favourite, onToggleFavourite }: {
     <View style={styles.actions}>
       {station.coordinates && <Button icon="directions" label="get directions"
         accessibilityHint="Opens your maps app with a walking route" onPress={() => void directions()} />}
+      {mode === "bike" && (rides.active
+        ? <Txt variant="caption" color={colors.greyText} style={styles.riding}>
+          you’re already riding, from {rides.active.startStationName}</Txt>
+        : <Button variant="outline" icon="bike" label="start ride from here"
+          accessibilityHint="Starts a ride timer from this station"
+          onPress={() => rides.start({ id: station.id, name: station.displayName })} />)}
       <Button variant="outline" icon={favourite ? "heartFill" : "heart"}
         label={favourite ? "saved to favourites" : "save to favourites"} onPress={onToggleFavourite} />
       {directionsFailed && station.coordinates && <View style={styles.notice} accessibilityRole="alert">
@@ -138,6 +146,7 @@ const styles = StyleSheet.create({
   bigNumber: { fontSize: 150, lineHeight: 140, letterSpacing: -7 },
   closed: { padding: 14, borderRadius: radius.small, backgroundColor: colors.ink },
   facts: { flexDirection: "row", gap: 12 },
+  riding: { textAlign: "center", paddingVertical: 8 },
   fact: { flex: 1, minHeight: 108, borderRadius: radius.card, paddingHorizontal: 18, paddingBottom: 16, justifyContent: "flex-end", gap: 2 },
   factNumber: { fontSize: 44, lineHeight: 46 },
   actions: { gap: 10, paddingTop: 4 },

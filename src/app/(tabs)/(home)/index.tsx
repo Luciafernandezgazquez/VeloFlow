@@ -9,6 +9,7 @@ import { Headline, Txt } from "@/components/ui/text";
 import { TopNav } from "@/components/ui/top-nav";
 import { colors, type TravelMode } from "@/design/flow";
 import { greeting } from "@/services/time";
+import { useRides } from "@/state/rides";
 import { useSession } from "@/state/session";
 import { useStations } from "@/state/stations";
 
@@ -21,6 +22,7 @@ const NAV_GAP = 12;
 export default function Home() {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const riding = !!useRides().active;
   const short = height < SHORT_SCREEN;
   const { setMode, origin } = useSession();
   const { stations, loading, failed, refresh } = useStations();
@@ -54,7 +56,7 @@ export default function Home() {
   }
 
   return <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
-    <View style={[styles.page, { paddingBottom: navReservedHeight(insets.bottom) + NAV_GAP }]}>
+    <View style={[styles.page, { paddingBottom: navReservedHeight(insets.bottom, riding) + NAV_GAP }]}>
       <TopNav />
       <View style={[styles.intro, short && styles.introShort]}>
         <View style={styles.introText}>

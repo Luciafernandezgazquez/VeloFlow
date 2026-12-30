@@ -2,7 +2,7 @@ import { type ComponentProps, type ReactNode, useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CircleButton } from "@/components/ui/button";
-import { NAV_SPACE } from "@/components/ui/bottom-nav";
+import { useNavSpace } from "@/components/ui/bottom-nav";
 import { TopNav } from "@/components/ui/top-nav";
 import { Txt } from "@/components/ui/text";
 import { colors, space } from "@/design/flow";
@@ -29,10 +29,11 @@ export function FlowFrame({ children, nav = false, back, right, scrollProps }: {
   right?: ReactNode;
   scrollProps?: Pick<ComponentProps<typeof ScrollView>, "ref" | "onScroll" | "scrollEventThrottle" | "refreshControl">;
 }) {
+  const navSpace = useNavSpace();
   return <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
     <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets {...scrollProps}
       contentContainerStyle={styles.scroll}>
-      <SafeAreaView edges={["bottom"]} style={[styles.page, nav && { paddingBottom: NAV_SPACE }]}>
+      <SafeAreaView edges={["bottom"]} style={[styles.page, nav && { paddingBottom: navSpace }]}>
         {nav && <TopNav />}
         {!nav && (back || right) && <View style={styles.topRow}>
           {back ? <CircleButton icon="back" label="Go back" onPress={back} /> : <View />}

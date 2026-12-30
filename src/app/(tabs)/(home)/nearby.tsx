@@ -8,7 +8,7 @@ import { CityBikesCredit } from "@/components/flow/frame";
 import { StateMessage } from "@/components/flow/state-message";
 import { StationMap } from "@/components/flow/station-map";
 import { StationCard } from "@/components/stations/station-card";
-import { NAV_SPACE } from "@/components/ui/bottom-nav";
+import { useNavSpace } from "@/components/ui/bottom-nav";
 import { Button } from "@/components/ui/button";
 import { TopNav } from "@/components/ui/top-nav";
 import { Headline, Txt } from "@/components/ui/text";
@@ -25,6 +25,7 @@ export default function Nearby() {
   const { mode, setMode, origin } = useSession();
   const { stations, fetchedAt, loading, failed, refresh } = useStations();
   const [pulling, setPulling] = useState(false);
+  const navSpace = useNavSpace();
   // Bikes ↔ docks from the bottom nav: no screen change, the content crossfades in (220 ms).
   // Not on first appearance, which already has the screen's own crossfade.
   const [shownMode, setShownMode] = useState(mode);
@@ -72,7 +73,7 @@ export default function Nearby() {
 
   return <View style={styles.screen}>
     <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: NAV_SPACE + 24 }]}
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: navSpace + 24 }]}
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pullToRefresh()} tintColor={colors.ink} />}>
         <TopNav />
 

@@ -14,6 +14,7 @@ import { waveLayers } from "@/components/flow/welcome-mascot";
 import { colors, motion } from "@/design/flow";
 import { AuthProvider, useAuth } from "@/state/auth";
 import { FavouritesProvider } from "@/state/favourites";
+import { RidesProvider } from "@/state/rides";
 import { SessionProvider } from "@/state/session";
 import { StationsProvider } from "@/state/stations";
 
@@ -37,10 +38,10 @@ export default function RootLayout() {
 
   return <GestureHandlerRootView style={{ flex: 1 }}><AuthProvider><SessionProvider>
     <StationsProvider>
-      <FavouritesProvider>
+      <FavouritesProvider><RidesProvider>
         <StatusBar style="dark" />
         <RootNavigator assetsReady={ready} />
-      </FavouritesProvider>
+      </RidesProvider></FavouritesProvider>
     </StationsProvider>
   </SessionProvider></AuthProvider></GestureHandlerRootView>;
 }
@@ -66,6 +67,11 @@ function RootNavigator({ assetsReady }: { assetsReady: boolean }) {
       <Stack.Screen name="origin" options={{ animationMatchesGesture: true }} />
       <Stack.Screen name="settings" />
       <Stack.Screen name="calendar" />
+      {/* End-ride sheet: the one screen that slides (native sheet, swipe down to close). */}
+      <Stack.Screen name="ride/end" options={{
+        presentation: "formSheet", animation: "default", sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true,
+        sheetCornerRadius: 28, contentStyle: { backgroundColor: colors.bg },
+      }} />
     </Stack.Protected>
   </Stack>;
 }

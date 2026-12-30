@@ -5,6 +5,8 @@ import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, fonts, motion, otherMode, radius } from "@/design/flow";
+import { RideBanner, RIDE_BANNER_SPACE } from "@/components/flow/ride-banner";
+import { useRides } from "@/state/rides";
 import { useSession } from "@/state/session";
 import { NavIcon, type NavIconName } from "./nav-icon";
 
@@ -22,13 +24,18 @@ const ACTIVE_ICON = 24;
 /** Space to leave at the bottom of scroll content so the bar never covers it. */
 export const NAV_SPACE = 96;
 
+/** NAV_SPACE plus the ride banner while a ride is active. Use this under scroll content on tab screens. */
+export function useNavSpace() {
+  return NAV_SPACE + (useRides().active ? RIDE_BANNER_SPACE : 0);
+}
+
 /** Distance from the screen's bottom edge to the bar (it sits a little into the home-indicator area). */
 const barBottom = (insetBottom: number) => Math.max(insetBottom - 14, 12);
 
 /** Exact height the bottom nav takes from the bottom of the screen, including the active circle
  *  that rises above the bar. Fixed-height screens (Home) pad by this so nothing ends up under it. */
-export function navReservedHeight(insetBottom: number) {
-  return barBottom(insetBottom) + BAR_HEIGHT + RING - CIRCLE_TOP;
+export function navReservedHeight(insetBottom: number, riding = false) {
+  return barBottom(insetBottom) + BAR_HEIGHT + RING - CIRCLE_TOP + (riding ? RIDE_BANNER_SPACE : 0);
 }
 
 const timing = { duration: motion.duration, easing: motion.easing, reduceMotion: ReduceMotion.System };
@@ -58,6 +65,7 @@ export function BottomNav({ state, emitter, navigateToTab }: BottomTabBarProps) 
   };
 
   return <View pointerEvents="box-none" style={[styles.wrap, { bottom: barBottom(insets.bottom) }]}>
+    <RideBanner />
     <View style={styles.bar} accessibilityRole="tablist">
       <View style={styles.slots}>
         {state.routes.map((route, i) => {

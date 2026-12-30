@@ -9,7 +9,7 @@
 
 VELO helps people in Antwerp find a nearby Velo station to pick up a bicycle or return one. Users choose what they need and immediately see a short, readable list of useful stations based on availability and distance. A map is not required for the main task.
 
-The essential MVP contains four screens behind a short login, two availability modes, live station information, optional location, external directions, and favourites saved to the user's account. Every user has an account: they log in with their Google account (Supabase Auth), with no password. There is no custom backend beyond Supabase.
+The essential MVP contains four screens behind a short login, two availability modes, live station information, optional location, external directions, favourites saved to the user's account, and rides recorded in the app. Every user has an account: they log in with their Google account (Supabase Auth), with no password. There is no custom backend beyond Supabase.
 
 ## 2. Target audience and usage context
 
@@ -84,6 +84,7 @@ Fetch the network once for shared use across screens. Refresh on entry when data
 5. **Open directions:** Launch the device's maps application using station coordinates. Handle failure with a readable message and keep the coordinates visible.
 6. **Save favourites:** Toggle a station's favourite status from the list or details. Favourites belong to the account (Supabase `favourites` table) and come back after logging out and in again. The device keeps a copy for instant display; on first login, favourites already saved on the device are merged into the account. Refresh their availability from the shared API data.
 7. **Read availability visually:** Filled circles represent bikes; outlined circles represent free docks. Always accompany graphics with exact numeric labels.
+8. **Record rides:** CityBikes has no user trips, so the app records them. In bikes mode, station detail offers "start ride from here"; the start is saved on the device so a restart doesn't lose it. While riding, a banner above the bottom nav shows the start station, a live timer and "end ride", which lists the 5 nearest stations with free docks. Picking one saves the ride (stations, start and end time, estimated cost) to the account. In Settings the user picks a Velo plan (day, week or year pass); the estimated cost per ride comes from the plan and the ride's duration, shown as "estimated", or "–" without a plan.
 
 Distance uses a Haversine calculation and is labelled as approximate straight-line distance, not walking distance. No routing API or journey-time estimation is required.
 
@@ -99,6 +100,8 @@ Map browsing, automatic foreground polling, advanced recommendation scores, sear
 | Home | Choose the immediate task | VELO identity, two large mode buttons, access to favourites |
 | Nearby | Find a suitable station | Mode switch, selected origin, location action, ranked list, relevant counts, approximate distances, refresh and favourites actions |
 | Station Detail | Confirm a station and act | Station name, bikes, empty docks, freshness, coordinates or verified location label, distance, favourite toggle, directions |
+| End ride (sheet) | Finish the active ride | 5 nearest stations with free docks, ride time and estimated cost, "cancel ride, don't save" |
+| Settings | Choose the Velo plan | Day, week or year pass, or not set; used only for cost estimates |
 | Favourites | Revisit saved stations | Saved station list, both counts, distance when available, remove action, tap to details, account email and "log out" |
 
 Keep unavailable favourite stations visible with clear zero or unknown labels. If a saved ID disappears from the API, show “Station unavailable” with an option to remove it. Do not invent a street address from a station name or coordinates.
@@ -149,6 +152,10 @@ Prioritise a polished list-based experience. Dynamic graphics should reflect dat
 | Local storage failure | Keep the app usable and explain that favourites could not be saved |
 | Outside Antwerp | Explain the service area and offer a preset Antwerp origin |
 | Directions cannot open | Show a failure message and retain station coordinates |
+| Ride active | Banner with start station, live timer and "end ride" on every tab; survives an app restart |
+| Ride can't be saved (offline) | Keep it on the device, say so, and upload it next time the app opens |
+| No Velo plan chosen | Save the ride without a cost; show cost as "–" |
+| No free docks nearby when ending | Say so; the user can close the sheet and try again |
 
 Persisting station responses for offline use is optional; the MVP only retains the latest response while the app is running. Never present sample or old data as current live availability.
 
@@ -164,6 +171,7 @@ Persisting station responses for offline use is optional; the MVP only retains t
 - Favourites are stored per user in Supabase with row level security (`user_id = auth.uid()`), plus a device copy that is cleared on logout. Store only favourite station IDs. Do not persist device location in the MVP.
 - Use device maps for directions; no embedded map dependency is required.
 - Support safe areas, different screen sizes, accessible text sizes, and efficient rendering of station lists.
+- Rides are stored per user in Supabase (`rides` table, `supabase/rides.sql`, RLS `user_id = auth.uid()`). The active ride and rides that failed to save are kept on the device and retried when the app opens. Costs are estimates from the user's chosen Velo plan; the tariff in `src/services/pricing.ts` must be verified on velo-antwerpen.be.
 - No custom backend beyond Supabase, no passwords, payments, reservations, or bicycle unlocking.
 - Add dependencies only during implementation, using Expo's compatible installation command and the project's package manager. This planning task installs nothing.
 - Run lint and TypeScript checks during development. Verify both iOS and Android with available devices or simulators, and record any platform that could not be tested.
