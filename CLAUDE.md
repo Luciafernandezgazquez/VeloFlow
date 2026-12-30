@@ -11,8 +11,7 @@
 - Letters link map pins to cards (pin A = card A). Cards stack with `StationCard`, overlapping by `STACK_OVERLAP`.
 - One black `Button` (dark) per screen for the main action; `CircleButton` (dotted) for the rest.
 - Navigation (Figma "navigation · home nav & top nav"):
-  - **Bottom nav** (`components/ui/bottom-nav.tsx`, the `tabBar` of `(tabs)/_layout.tsx`): ink pill bar, always four slots: favourites · home · help · you. Inactive icons white, no labels. The active tab rises onto a circle above the bar with a small white label; only the active tab has a label. On a tab change the old circle sinks while the new one rises (220 ms).
-  - Circle colour = where you are: home white (ink icon), bikes terracotta, docks mint, favourites lilac, help yellow, you sand.
+  - **Bottom nav** (`components/ui/bottom-nav.tsx`, the `tabBar` of `(tabs)/_layout.tsx`): ink pill bar, always four slots: favourites · home · help · you. Inactive icons white, no labels. The active tab rises onto a circle above the bar (always `bg` with an ink icon, on every tab) with a small white label; only the active tab has a label. On a tab change the old circle sinks while the new one rises (220 ms).
   - The second slot is the house everywhere except Nearby, where it is the bike or the P (it never disappears); tapping it there switches bikes ↔ docks, and only colours and numbers crossfade. Tapping any other open tab does nothing. Tabs keep their screen and scroll position.
   - Shown on the four tabs (Home and Nearby included). Station detail, origin, settings, calendar and login open over the tabs without the bar. Leave `NAV_SPACE` under scroll content.
   - **Top nav** (`components/ui/top-nav.tsx`, via `FlowFrame nav`): settings gear (dotted circle) · `velo` wordmark · calendar (dotted circle). The open panel's circle turns solid ink with a white icon; tapping it again closes it.

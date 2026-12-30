@@ -24,7 +24,6 @@ export const colors = {
   lilac: "#B8A8F4", // accent/lilac
   yellow: "#EDF07C", // accent/yellow
   sand: "#D6CCBF", // accent/sand
-  red: "#E0533D", // accent/red — only the dial tick
   ink: "#262626", // text/ink
   white: "#FFFFFF",
   // Kept for older components.

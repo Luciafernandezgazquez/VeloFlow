@@ -33,7 +33,7 @@ export function navReservedHeight(insetBottom: number) {
 
 const timing = { duration: motion.duration, easing: motion.easing, reduceMotion: ReduceMotion.System };
 
-type Tab = { icon: NavIconName; label: string; caption: string; color: string; hint?: string };
+type Tab = { icon: NavIconName; label: string; caption: string; hint?: string };
 
 /** The tab bar of src/app/(tabs). Always four slots: favourites · home (or bikes/docks on Nearby) · help · you. */
 export function BottomNav({ state, emitter, navigateToTab }: BottomTabBarProps) {
@@ -44,16 +44,16 @@ export function BottomNav({ state, emitter, navigateToTab }: BottomTabBarProps) 
 
   const tabFor = (name: string): Tab => {
     switch (name) {
-      case "favourites": return { icon: "favourites", label: "Favourites", caption: "favourites", color: colors.lilac };
-      case "help": return { icon: "help", label: "Help", caption: "help", color: colors.yellow };
-      case "you": return { icon: "you", label: "You", caption: "you", color: colors.sand };
+      case "favourites": return { icon: "favourites", label: "Favourites", caption: "favourites" };
+      case "help": return { icon: "help", label: "Help", caption: "help" };
+      case "you": return { icon: "you", label: "You", caption: "you" };
       default:
         // The home slot never disappears: the house, or the bike / P while Nearby is showing.
         return onNearby
           ? mode === "bike"
-            ? { icon: "bike", label: "Bikes", caption: "bikes", color: colors.coral, hint: "Switch to docks" }
-            : { icon: "dock", label: "Docks", caption: "docks", color: colors.mint, hint: "Switch to bikes" }
-          : { icon: "home", label: "Home", caption: "home", color: colors.white };
+            ? { icon: "bike", label: "Bikes", caption: "bikes", hint: "Switch to docks" }
+            : { icon: "dock", label: "Docks", caption: "docks", hint: "Switch to bikes" }
+          : { icon: "home", label: "Home", caption: "home" };
     }
   };
 
@@ -80,14 +80,11 @@ export function BottomNav({ state, emitter, navigateToTab }: BottomTabBarProps) 
 /** One slot. When it becomes active its circle rises out of the bar; when it stops being active it sinks back in. */
 function TabButton({ tab, selected, onPress }: { tab: Tab; selected: boolean; onPress: () => void }) {
   const rise = useSharedValue(selected ? 1 : 0);
-  const fill = useSharedValue(tab.color);
   useEffect(() => { rise.set(withTiming(selected ? 1 : 0, timing)); }, [selected, rise]);
-  // Bikes ↔ docks: the circle colour crossfades.
-  useEffect(() => { fill.set(withTiming(tab.color, timing)); }, [tab.color, fill]);
 
   const lifted = useAnimatedStyle(() => ({ transform: [{ translateY: -LIFT * rise.get() }] }));
   const circle = useAnimatedStyle(() => ({
-    backgroundColor: fill.get(), opacity: rise.get(), transform: [{ scale: 0.5 + 0.5 * rise.get() }],
+    opacity: rise.get(), transform: [{ scale: 0.5 + 0.5 * rise.get() }],
   }));
   const activeIcon = useAnimatedStyle(() => ({ opacity: rise.get() }));
   const idleIcon = useAnimatedStyle(() => ({ opacity: 1 - rise.get() }));
@@ -114,7 +111,8 @@ const styles = StyleSheet.create({
     position: "absolute", top: (BAR_HEIGHT - RING_SIZE) / 2, width: RING_SIZE, height: RING_SIZE,
     borderRadius: RING_SIZE / 2, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center",
   },
-  circle: { position: "absolute", width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2 },
+  // Same on every tab: the app background, with the ink icon on top.
+  circle: { position: "absolute", width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2, backgroundColor: colors.bg },
   icon: { position: "absolute" },
   label: {
     position: "absolute", top: CIRCLE_TOP + CIRCLE + 4, fontFamily: fonts.bodySemiBold, fontSize: 10, lineHeight: 12,

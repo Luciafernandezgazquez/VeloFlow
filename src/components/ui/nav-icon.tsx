@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 
 // Filled icon set from the Figma "navigation" frame (assets/nav). Ink and white versions,
-// so no tinting is needed. The calendar keeps its red ride-day dot in both.
+// so no tinting is needed. The calendar dot is the background colour (#EDEDEA) in both.
 const sources = {
   favourites: { ink: require("@/assets/nav/favourites.svg"), white: require("@/assets/nav/favourites-white.svg") },
   home: { ink: require("@/assets/nav/home.svg"), white: require("@/assets/nav/home-white.svg") },
