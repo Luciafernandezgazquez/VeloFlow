@@ -2,6 +2,7 @@ import { Image } from "expo-image";
 import { type Href, router, usePathname } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import { colors } from "@/design/flow";
+import { CircleButton } from "./button";
 import { NavIcon } from "./nav-icon";
 
 type Panel = "settings" | "calendar";
@@ -13,9 +14,10 @@ let calendarFrom: string | null = null;
 let settingsFrom: string | null = null;
 
 // Figma "navigation" · Top nav: settings · velo wordmark · calendar. The open one turns solid ink.
-export function TopNav() {
+// `back`: replaces the settings button with a back circle (calendar day screen).
+export function TopNav({ back }: { back?: () => void } = {}) {
   const pathname = usePathname();
-  const open: Panel | null = pathname === "/settings" ? "settings" : pathname === "/calendar" ? "calendar" : null;
+  const open: Panel | null = pathname === "/settings" ? "settings" : pathname.startsWith("/calendar") ? "calendar" : null;
 
   function toggle(panel: Panel) {
     if (panel === "settings") {
@@ -29,7 +31,7 @@ export function TopNav() {
     if (open === "calendar") { router.navigate((calendarFrom ?? "/") as Href); return; }
     if (open === "settings") {
       router.back();
-      if (settingsFrom === "/calendar") return; // the calendar was already under settings
+      if (settingsFrom?.startsWith("/calendar")) return; // the calendar was already under settings
       calendarFrom = settingsFrom;
     } else {
       calendarFrom = pathname;
@@ -38,7 +40,8 @@ export function TopNav() {
   }
 
   return <View style={styles.row}>
-    <NavCircle panel="settings" label="Settings" open={open === "settings"} onPress={() => toggle("settings")} />
+    {back ? <CircleButton icon="back" label="Go back" onPress={back} />
+      : <NavCircle panel="settings" label="Settings" open={open === "settings"} onPress={() => toggle("settings")} />}
     <Image source={require("@/assets/flow/wordmark.svg")} style={styles.wordmark} contentFit="contain"
       accessible accessibilityRole="header" accessibilityLabel="velo" />
     <NavCircle panel="calendar" label="Calendar" open={open === "calendar"} onPress={() => toggle("calendar")} />

@@ -1,14 +1,16 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { ActivityIndicator, type LayoutChangeEvent, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { router } from "expo-router";
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { calendarLayout, GRID_GAP, MONTH_PULL, usedHeight } from "@/components/calendar/layout";
+import { DateBlock } from "@/components/calendar/date-block";
+import { calendarLayout, GRID_GAP, usedHeight } from "@/components/calendar/layout";
 import { rideMinutes } from "@/components/rides/ride-card";
 import { navReservedHeight } from "@/components/ui/bottom-nav";
 import { Txt } from "@/components/ui/text";
 import { TopNav } from "@/components/ui/top-nav";
 import { colors, fonts, motion } from "@/design/flow";
-import { brusselsDay, dayKey, daysInMonth, MONTHS, parseDay, weekdayIndex, WEEKDAYS } from "@/services/time";
+import { brusselsDay, dayKey, daysInMonth, MONTHS, parseDay, weekdayIndex } from "@/services/time";
 import { type CalendarRide, useMonthRides } from "@/state/month-rides";
 import { useRides } from "@/state/rides";
 
@@ -54,7 +56,6 @@ export default function Calendar() {
   const { byDay, loaded, loading, failed, retry } = useMonthRides(now.year, now.month);
 
   const shown = parseDay(selected ?? today);
-  const shownWeekday = WEEKDAYS[weekdayIndex(shown.year, shown.month, shown.day)];
 
   const lead = weekdayIndex(now.year, now.month, 1); // Monday first
   const count = daysInMonth(now.year, now.month);
@@ -81,8 +82,7 @@ export default function Calendar() {
 
   function open(key: string) {
     if (key !== selected) { setSelected(key); setChanged(true); }
-    // The day screen comes next; for now, show which day was tapped.
-    console.log(`[calendar] open day ${key}`);
+    router.push({ pathname: "/calendar/[date]", params: { date: key } });
   }
 
   const smallLine = (size: number) => ({ fontSize: size, lineHeight: Math.round(size * 1.3) });
@@ -94,23 +94,9 @@ export default function Calendar() {
         onLayout={(e: LayoutChangeEvent) => setRoom({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
         {l && <>
           {/* Date of the selected day (today by default). */}
-          <Animated.View key={selected ?? today} entering={changed ? fade : undefined} style={styles.date}
-            accessible accessibilityRole="header"
-            accessibilityLabel={`${capital(shownWeekday)} ${capital(MONTHS[shown.month - 1])} ${shown.day}, ${shown.year}` +
-              `${selected && selected !== today ? "" : ", today"}`}>
-            <Txt maxFontSizeMultiplier={1} style={[styles.dayNumber,
-              { fontSize: l.number, lineHeight: l.numberLine, letterSpacing: -Math.round(l.number * 0.04) }]}>
-              {String(shown.day)}</Txt>
-            <View style={[styles.dateRow, { marginTop: MONTH_PULL }]}>
-              <View>
-                <Txt maxFontSizeMultiplier={1} style={[styles.month, { fontSize: l.text, lineHeight: l.textLine }]}>
-                  {MONTHS[shown.month - 1]}</Txt>
-                <Txt maxFontSizeMultiplier={1} color={colors.greyText}
-                  style={[styles.year, { fontSize: l.text, lineHeight: l.textLine }]}>{String(shown.year)}</Txt>
-              </View>
-              <Txt maxFontSizeMultiplier={1} color={colors.greyText}
-                style={[styles.year, { fontSize: l.text, lineHeight: l.textLine }]}>{shownWeekday}</Txt>
-            </View>
+          <Animated.View key={selected ?? today} entering={changed ? fade : undefined}>
+            <DateBlock year={shown.year} month={shown.month} day={shown.day} number={l.number} text={l.text}
+              today={!selected || selected === today} />
           </Animated.View>
 
           {/* This month's totals. */}
@@ -206,11 +192,6 @@ const styles = StyleSheet.create({
   // Grid spans screen − 32; text rows add 8 more on each side (24 from the edge).
   page: { flex: 1, width: "100%", maxWidth: 540, alignSelf: "center", paddingHorizontal: 16 },
   room: { flex: 1 },
-  date: { paddingHorizontal: 8 },
-  dayNumber: { fontFamily: fonts.display, color: colors.ink },
-  dateRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
-  month: { fontFamily: fonts.display },
-  year: { fontFamily: fonts.number },
   stats: { flexDirection: "row", gap: 8, paddingHorizontal: 8, alignItems: "center" },
   pill: { flexDirection: "row", alignItems: "baseline", gap: 5, flexShrink: 1, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14 },
   pillValue: { fontFamily: fonts.display, fontSize: 15, lineHeight: 18 },
